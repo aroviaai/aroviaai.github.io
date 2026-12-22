@@ -1,0 +1,9 @@
+node_modules
+dist
+.netlify
+server/data
+*.local
+.env
+.env.*
+*.tsbuildinfo
+

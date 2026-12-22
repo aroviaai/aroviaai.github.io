@@ -1,0 +1,22 @@
+{
+  "name": "AROVIA.AI",
+  "short_name": "AROVIA.AI",
+  "description": "Smart band companion app for measurable signals, personal context, and responsible Ayurvedic wellness insights.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F3EDE3",
+  "theme_color": "#F3EDE3",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/assets/arovia-mark.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/arovia-mark.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

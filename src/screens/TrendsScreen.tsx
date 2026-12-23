@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronDown, ChevronLeft, ChevronRight, Droplets } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useArovia } from '../context/AroviaContext';
 import { LESSONS } from '../data/education';
 import { TrendChart } from '../components/charts/TrendChart';
@@ -57,7 +57,7 @@ export const TrendsScreen: React.FC<{ initialMetric?: MetricId; initialRange?: T
   initialMetric = 'delta_t',
   initialRange = 'W',
 }) => {
-  const { bundle, state, logHydration, navigate, openAsk } = useArovia();
+  const { bundle, state, navigate, openAsk } = useArovia();
   const [selectedMetric, setSelectedMetric] = useState<MetricId>(initialMetric);
   const [range, setRange] = useState<TimeRange>(initialRange);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -344,36 +344,6 @@ export const TrendsScreen: React.FC<{ initialMetric?: MetricId; initialRange?: T
             ))
           )}
         </svg>
-      </div>
-
-      {/* Hydration Manual Log Card (inspired by intern's UX, clearly tagged Manual log) */}
-      <div className="card-surface p-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <span
-            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: 'var(--brand-green-bg)', color: 'var(--brand-sage)' }}
-          >
-            <Droplets size={18} />
-          </span>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-[14px] font-semibold">Hydration</span>
-              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-full" style={{ background: 'var(--surface-inset)', color: 'var(--text-muted)' }}>
-                Manual log
-              </span>
-            </div>
-            <div className="text-[12px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
-              {(state.hydrationMl / 1000).toFixed(2)} L of 2.5 L daily anchor
-            </div>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => logHydration(250)}
-          className="btn-outline-sage px-3 py-1.5 min-h-[36px] shrink-0"
-        >
-          +250 ml
-        </button>
       </div>
 
       {/* Quick Category Browse with Inline Mini Sparklines */}

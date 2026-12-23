@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Droplets,
   Flame,
   Footprints,
   MapPin,
@@ -70,6 +71,7 @@ export const TodayScreen: React.FC = () => {
     unreadCount,
     toggleRhythmItem,
     openBreathing,
+    logHydration,
     seasonalNote,
   } = useArovia();
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
@@ -458,18 +460,20 @@ export const TodayScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Daily Basics: Steps, Distance, Calories Burnt & Sleep — flat hairline 2x2 grid */}
-      <div className="card-surface overflow-hidden rounded-[14px]">
-        <div className="flex items-center justify-between px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
-          <h2 className="text-[11.5px] font-bold uppercase tracking-[0.08em] m-0" style={{ color: 'var(--text-primary)' }}>
-            Daily Activity &amp; Sleep
-          </h2>
+      {/* ── SECTION 1: TODAY AT A GLANCE (Basics + Hydration) ── */}
+      <section aria-label="Today at a glance" className="flex flex-col gap-2.5 pt-1">
+        <div className="flex items-center justify-between px-1">
+          <span className="label-caps" style={{ color: 'var(--text-primary)', fontSize: 10.5 }}>
+            Today at a glance
+          </span>
           <span className="text-[10.5px] font-medium" style={{ color: 'var(--text-muted)' }}>
             Est. · BMI270 + PPG
           </span>
         </div>
 
-        <div className="grid grid-cols-2">
+        {/* Daily Basics: Steps, Distance, Calories Burnt & Sleep — flat hairline 2x2 grid */}
+        <div className="card-surface overflow-hidden rounded-[20px]">
+          <div className="grid grid-cols-2">
           {/* Steps */}
           <button
             type="button"
@@ -563,27 +567,81 @@ export const TodayScreen: React.FC = () => {
             </div>
           </button>
         </div>
-      </div>
+        </div>
 
-      {/* My Day header + elevated rounded-square plus button */}
-      <div className="flex items-center justify-between pt-1">
-        <h2 className="text-[22px] font-semibold m-0 tracking-[-0.02em]" style={{ color: 'var(--text-primary)' }}>
-          My Day
-        </h2>
-        <button
-          type="button"
-          onClick={() => setQuickMenuOpen(true)}
-          aria-label="Add to my day"
-          className="w-[40px] h-[40px] rounded-[12px] flex items-center justify-center border-0 cursor-pointer transition active:scale-95"
-          style={{
-            background: 'var(--btn-plus-bg)',
-            color: 'var(--btn-plus-ink)',
-            boxShadow: '0 4px 12px rgba(31, 75, 67, 0.2)',
-          }}
-        >
-          <Plus size={21} strokeWidth={2.2} />
-        </button>
-      </div>
+        {/* Hydration Card (moved from Trends, with live progress bar) */}
+        {(() => {
+          const hydrationGoalMl = 2500;
+          const hydrationPct = Math.min(100, Math.round((state.hydrationMl / hydrationGoalMl) * 100));
+          return (
+            <div className="card-surface px-4 py-3.5 rounded-[18px] flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0"
+                    style={{ background: 'var(--brand-green-bg)', color: 'var(--brand-sage)' }}
+                  >
+                    <Droplets size={18} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[14px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        Hydration
+                      </span>
+                      <span
+                        className="text-[10.5px] font-medium px-1.5 py-0.5 rounded-full"
+                        style={{ background: 'var(--surface-inset)', color: 'var(--text-muted)' }}
+                      >
+                        Manual log
+                      </span>
+                    </div>
+                    <div className="text-[12px] tabular-nums mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                      <strong style={{ color: 'var(--text-primary)' }}>
+                        {(state.hydrationMl / 1000).toFixed(2)} L
+                      </strong>{' '}
+                      of 2.5 L anchor · {hydrationPct}%
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => logHydration(250)}
+                  className="btn-outline-sage px-3 py-1.5 min-h-[34px] text-[12px] shrink-0"
+                >
+                  +250 ml
+                </button>
+              </div>
+              <div className="w-full h-[5px] rounded-full overflow-hidden" style={{ background: 'var(--track)' }}>
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{ width: `${hydrationPct}%`, background: 'var(--brand-sage)' }}
+                />
+              </div>
+            </div>
+          );
+        })()}
+      </section>
+
+      {/* ── SECTION 2: MY DAY (Outlook, Reminders, Sleep Plan & Ideas) ── */}
+      <section aria-label="My Day" className="flex flex-col gap-3 pt-1">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-[22px] font-semibold m-0 tracking-[-0.02em]" style={{ color: 'var(--text-primary)' }}>
+            My Day
+          </h2>
+          <button
+            type="button"
+            onClick={() => setQuickMenuOpen(true)}
+            aria-label="Add to my day"
+            className="w-[40px] h-[40px] rounded-[12px] flex items-center justify-center border-0 cursor-pointer transition active:scale-95"
+            style={{
+              background: 'var(--btn-plus-bg)',
+              color: 'var(--btn-plus-ink)',
+              boxShadow: '0 4px 12px rgba(31, 75, 67, 0.2)',
+            }}
+          >
+            <Plus size={21} strokeWidth={2.2} />
+          </button>
+        </div>
 
       {/* Single-line Sunrise Gradient Daily Outlook Ribbon */}
       {state.todayConfig.showDailyOutlook && (
@@ -688,26 +746,53 @@ export const TodayScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Gentle Wellness Suggestions (Draft · non-prescriptive) */}
+      {/* Tonight's Sleep Schedule (clean compact row inside My Day) */}
+      <button
+        type="button"
+        onClick={() => navigate({ name: 'sleep' })}
+        className="card-surface px-4 py-3 rounded-[16px] flex items-center justify-between gap-2 border-0 cursor-pointer text-left w-full"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span
+            className="w-9 h-9 rounded-[11px] flex items-center justify-center shrink-0"
+            style={{ background: 'var(--surface-inset)', color: '#5F93B0' }}
+          >
+            <Moon size={16} />
+          </span>
+          <div className="min-w-0">
+            <div className="label-caps" style={{ color: 'var(--text-muted)', fontSize: 10 }}>
+              Tonight’s Sleep Plan
+            </div>
+            <div className="text-[13.5px] font-semibold tabular-nums truncate" style={{ color: 'var(--text-primary)' }}>
+              {state.sleepTargetTime} bedtime → 06:45 wake
+            </div>
+          </div>
+        </div>
+        <span className="text-[11.5px] font-semibold shrink-0" style={{ color: 'var(--brand-sage)' }}>
+          Edit ›
+        </span>
+      </button>
+
+      {/* Gentle Wellness Suggestions — single structured divided card */}
       <div id="suggested-activities" className="flex flex-col gap-2 scroll-mt-4">
         <div className="flex items-center justify-between px-1">
-          <span className="label-caps" style={{ color: 'var(--text-primary)' }}>
+          <span className="label-caps" style={{ color: 'var(--text-muted)', fontSize: 10.5 }}>
             Gentle ideas · Draft
           </span>
           <button
             type="button"
             onClick={() => openAsk({ label: 'Today suggestions', screenName: 'today' })}
-            className="text-[12px] font-semibold bg-transparent border-0 cursor-pointer"
+            className="text-[11.5px] font-semibold bg-transparent border-0 cursor-pointer"
             style={{ color: 'var(--brand-sage)' }}
           >
             Ask AI →
           </button>
         </div>
-        <div className="flex flex-col gap-2">
-          <div className="card-surface p-3.5 flex items-center justify-between gap-3">
+        <div className="card-surface overflow-hidden rounded-[18px]">
+          <div className="px-4 py-3 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span
-                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                className="w-9 h-9 rounded-[11px] flex items-center justify-center shrink-0"
                 style={{ background: 'var(--brand-green-bg)', color: 'var(--brand-sage)' }}
               >
                 <Wind size={17} />
@@ -726,10 +811,13 @@ export const TodayScreen: React.FC = () => {
             </button>
           </div>
 
-          <div className="card-surface p-3.5 flex items-center justify-between gap-3">
+          <div
+            className="px-4 py-3 flex items-center justify-between gap-3"
+            style={{ borderTop: '1px solid var(--border-subtle)' }}
+          >
             <div className="flex items-center gap-3 min-w-0">
               <span
-                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                className="w-9 h-9 rounded-[11px] flex items-center justify-center shrink-0"
                 style={{ background: 'var(--brand-amber-bg)', color: 'var(--brand-sand)' }}
               >
                 <Activity size={17} />
@@ -750,33 +838,18 @@ export const TodayScreen: React.FC = () => {
           </div>
         </div>
       </div>
+      </section>
 
-      {/* Tonight's Sleep Schedule (inspired by reference #30) */}
-      <button
-        type="button"
-        onClick={() => navigate({ name: 'sleep' })}
-        className="card-surface px-3.5 py-3 rounded-[16px] flex items-center justify-between gap-2 border-0 cursor-pointer text-left w-full"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span
-            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-            style={{ background: 'var(--surface-inset)', color: '#5F93B0' }}
-          >
-            <Moon size={15} />
+      {/* ── SECTION 3: CONTEXT & RHYTHM (Environment, Clock & Band Status) ── */}
+      <section aria-label="Context and rhythm" className="flex flex-col gap-2.5 pt-1">
+        <div className="flex items-center justify-between px-1">
+          <span className="label-caps" style={{ color: 'var(--text-primary)', fontSize: 10.5 }}>
+            Context &amp; Rhythm
           </span>
-          <div className="min-w-0">
-            <div className="label-caps" style={{ color: 'var(--text-muted)', fontSize: 10 }}>
-              Tonight’s Sleep Plan
-            </div>
-            <div className="text-[13px] font-bold tabular-nums truncate" style={{ color: 'var(--text-primary)' }}>
-              {state.sleepTargetTime} bedtime → 06:45 wake
-            </div>
-          </div>
+          <span className="text-[10.5px] font-medium" style={{ color: 'var(--text-muted)' }}>
+            Live environment &amp; fit
+          </span>
         </div>
-        <span className="text-[11px] font-semibold shrink-0" style={{ color: 'var(--brand-sage)' }}>
-          Edit ›
-        </span>
-      </button>
 
       {/* Seasonal Note (S32) — live location & weather */}
       {state.todayConfig.showSeasonalNote && (
@@ -919,6 +992,7 @@ export const TodayScreen: React.FC = () => {
         </div>
         <ChevronRight size={15} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
       </button>
+      </section>
 
       {/* Quick Action Sheet (+ button) */}
       {quickMenuOpen && (

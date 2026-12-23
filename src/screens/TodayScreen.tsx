@@ -38,6 +38,7 @@ import {
 } from '../lib/domain';
 import { createInitialSleepSnapshot } from '../data/blueprint';
 import { AGNI_PROFILES, getActiveClockWindow } from '../data/ayurveda';
+import { WeatherIcon } from '../components/ui/WeatherIcon';
 import type { DoshaKey } from '../types/arovia';
 
 
@@ -65,6 +66,7 @@ export const TodayScreen: React.FC = () => {
     unreadCount,
     toggleRhythmItem,
     openBreathing,
+    seasonalNote,
   } = useArovia();
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
   const [rangeMenuOpen, setRangeMenuOpen] = useState(false);
@@ -924,7 +926,7 @@ export const TodayScreen: React.FC = () => {
         ))}
       </div>
 
-      {/* Seasonal Note (S32) */}
+      {/* Seasonal Note (S32) — live location & weather */}
       {state.todayConfig.showSeasonalNote && (
         <button
           type="button"
@@ -935,16 +937,24 @@ export const TodayScreen: React.FC = () => {
             className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
             style={{ background: 'var(--brand-amber-bg)', color: 'var(--brand-sand)' }}
           >
-            <Sun size={18} />
+            <WeatherIcon kind={seasonalNote.conditionIcon} size={18} />
           </span>
           <div className="flex-1 min-w-0">
-            <div className="label-caps" style={{ color: 'var(--brand-sand)' }}>
-              Seasonal note
+            <div className="flex items-center justify-between gap-2">
+              <div className="label-caps" style={{ color: 'var(--brand-sand)' }}>
+                Seasonal note · {seasonalNote.isLive ? 'Live' : 'Local'}
+              </div>
+              <span
+                className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md tabular-nums shrink-0"
+                style={{ background: 'var(--surface-inset)', color: 'var(--text-primary)' }}
+              >
+                {seasonalNote.weatherBadge}
+              </span>
             </div>
             <div className="text-[14px] font-semibold mt-0.5 truncate" style={{ color: 'var(--text-primary)' }}>
-              {bundle.seasonalNote.title}
+              {seasonalNote.title}
             </div>
-            <div className="text-muted-arovia leading-snug">{bundle.seasonalNote.ambientSummary}</div>
+            <div className="text-muted-arovia leading-snug truncate">{seasonalNote.ambientSummary}</div>
           </div>
           <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
         </button>

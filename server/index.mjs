@@ -259,12 +259,15 @@ async function generateServerAsk(query, context = {}) {
       lessonTitle: 'The 4 States of Agni',
     };
   }
-  if (/ritucharya|season|hemanta|winter|summer|monsoon|grishma|varsha|sharad|vasanta/i.test(lower)) {
+  if (/ritucharya|season|hemanta|winter|summer|monsoon|grishma|varsha|sharad|vasanta|weather/i.test(lower)) {
+    const seasonLabel = context.season || 'current season';
+    const placePart = context.city ? ` in ${context.city}` : '';
+    const tempPart = typeof context.outdoorTempC === 'number' ? ` (${context.outdoorTempC.toFixed(1)}°C${typeof context.humidity === 'number' ? `, ${context.humidity}% RH` : ''})` : '';
     return {
       role: 'assistant',
       source: 'server-rules-v1',
-      text: `Ritucharya adapts diet and rhythm to the 6 Indian seasons. In Hemanta (early winter, Dec–Jan), Agni naturally strengthens—warm cooked meals, sesame oil Abhyanga, and grounding sweet/sour/salty tastes traditionally help balance cool dry Vata winds. Check the Seasons tab inside the Ayurveda Hub to compare all 6 seasons against your SHT45 ambient air.`,
-      evidence: { label: 'Server Ritucharya Guide', detail: `Active season: ${context.season || 'Hemanta'}`, freshness: 'Live', confidence: 'high' },
+      text: `Ritucharya adapts diet and rhythm to the 6 Indian seasons and your live weather. Right now${placePart}${tempPart}, your active lens is ${seasonLabel}. Pair outdoor shifts with your band’s vented SHT45 reading and open the Seasons tab in the Ayurveda Hub to compare all 6 seasons.`,
+      evidence: { label: 'Server Ritucharya Guide', detail: `Active: ${seasonLabel}${placePart}${tempPart}`, freshness: 'Live', confidence: 'high' },
       lessonId: 'E15',
       lessonTitle: 'Living by the 6 Seasons',
     };

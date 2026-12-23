@@ -259,12 +259,17 @@ export const RITU_SEASONS: RituSeason[] = [
   },
 ];
 
-export function detectCurrentRitu(monthZeroIndexed = new Date().getMonth()): RituSeason {
-  if (monthZeroIndexed === 11 || monthZeroIndexed === 0) return RITU_SEASONS[0]; // Hemanta
-  if (monthZeroIndexed === 1 || monthZeroIndexed === 2) return RITU_SEASONS[1]; // Shishira
-  if (monthZeroIndexed === 3 || monthZeroIndexed === 4) return RITU_SEASONS[2]; // Vasanta
-  if (monthZeroIndexed === 5 || monthZeroIndexed === 6) return RITU_SEASONS[3]; // Grishma
-  if (monthZeroIndexed === 7 || monthZeroIndexed === 8) return RITU_SEASONS[4]; // Varsha
+export function detectCurrentRitu(monthZeroIndexed = new Date().getMonth(), latitude?: number | null): RituSeason {
+  // Flip by 6 months for Southern Hemisphere locations so Ritucharya aligns with local climate
+  const m =
+    typeof latitude === 'number' && Number.isFinite(latitude) && latitude < 0
+      ? (monthZeroIndexed + 6) % 12
+      : ((monthZeroIndexed % 12) + 12) % 12;
+  if (m === 11 || m === 0) return RITU_SEASONS[0]; // Hemanta
+  if (m === 1 || m === 2) return RITU_SEASONS[1]; // Shishira
+  if (m === 3 || m === 4) return RITU_SEASONS[2]; // Vasanta
+  if (m === 5 || m === 6) return RITU_SEASONS[3]; // Grishma
+  if (m === 7 || m === 8) return RITU_SEASONS[4]; // Varsha
   return RITU_SEASONS[5]; // Sharad
 }
 

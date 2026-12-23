@@ -7,9 +7,9 @@ import {
   Pause,
   Play,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
-  Sun,
   Volume2,
   VolumeX,
   Wind,
@@ -18,7 +18,6 @@ import { useArovia } from '../context/AroviaContext';
 import {
   AGNI_PROFILES,
   AYURVEDIC_KITCHEN_GUIDE,
-  detectCurrentRitu,
   DOSHA_CLOCK_WINDOWS,
   getActiveClockWindow,
   GUNA_PAIRS,
@@ -31,6 +30,7 @@ import {
 } from '../data/ayurveda';
 import { formatTemp } from '../lib/domain';
 import { ScreenHeader } from '../components/ui/Primitives';
+import { WeatherIcon } from '../components/ui/WeatherIcon';
 
 type HubTab = 'clock' | 'agni' | 'seasons' | 'kitchen' | 'breath';
 
@@ -67,6 +67,9 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
     saveAgniState,
     saveTongueObservation,
     showToast,
+    seasonalNote,
+    weatherLoading,
+    refreshSeasonalWeather,
   } = useArovia();
   const [tab, setTab] = useState<HubTab>(initialTab);
 
@@ -74,8 +77,8 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
   const [hour, setHour] = useState(() => new Date().getHours());
   const activeWindow = getActiveClockWindow(hour);
 
-  // Season state
-  const currentRitu = useMemo(() => detectCurrentRitu(), []);
+  // Season state (hemisphere + live-location aware)
+  const currentRitu = seasonalNote.ritu;
   const [seasonId, setSeasonId] = useState(currentRitu.id);
   const selectedRitu = RITU_SEASONS.find((r) => r.id === seasonId) ?? currentRitu;
 
@@ -410,22 +413,39 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
       {tab === 'seasons' && (
         <div className="flex flex-col gap-3">
           <div className="card-accent p-3.5 flex items-center justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <span className="label-caps flex items-center gap-1.5" style={{ color: 'var(--brand-sage)' }}>
-                <Sun size={13} />
-                Current Ritu · {currentRitu.name.split(' ')[0]}
+                <WeatherIcon kind={seasonalNote.conditionIcon} size={13} />
+                Current Ritu · {currentRitu.name.split(' ')[0]} · {seasonalNote.locationLabel.split(',')[0]}
               </span>
-              <div className="text-[12px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                SHT45 air: {formatTemp(currentDay.ambientTemp, state.unitSystem)} · {currentDay.humidity ?? '—'}% RH
+              <div className="text-[12px] mt-0.5 tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                {seasonalNote.isLive && seasonalNote.tempC !== null
+                  ? `Outdoor: ${formatTemp(seasonalNote.tempC, state.unitSystem)} · ${seasonalNote.humidity ?? '—'}% RH (${seasonalNote.conditionLabel})`
+                  : `Outdoor: offline · Set city or GPS in Seasonal Note`}
+              </div>
+              <div className="text-[11px] mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                Band air: {formatTemp(currentDay.ambientTemp, state.unitSystem)} · {currentDay.humidity ?? '—'}% RH
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setSeasonId(currentRitu.id)}
-              className="btn-outline-sage min-h-[32px] px-3 py-1 text-[11px]"
-            >
-              Today
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                aria-label="Refresh outdoor weather"
+                onClick={() => refreshSeasonalWeather()}
+                disabled={weatherLoading}
+                className="w-8 h-8 rounded-full flex items-center justify-center border cursor-pointer disabled:opacity-50"
+                style={{ background: 'var(--surface-solid)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
+              >
+                <RefreshCw size={13} className={weatherLoading ? 'animate-spin' : ''} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSeasonId(currentRitu.id)}
+                className="btn-outline-sage min-h-[32px] px-3 py-1 text-[11px]"
+              >
+                Today
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-3 gap-1.5">

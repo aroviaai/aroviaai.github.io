@@ -26,6 +26,7 @@ import {
 import { buildChatMarkdown, buildReportsCsv } from '../lib/export';
 import { buildScenarioBundle, createInitialState } from '../data/scenarios';
 import { BLUEPRINT_CHECKLIST, computeDoshaFactors } from '../data/blueprint';
+import { buildDynamicSeasonalNote, describeWmoCode, type LiveWeatherSnapshot } from '../lib/seasonalWeather';
 import { CAD_FIT_CHECKS, CAD_META, CAD_SUBASSEMBLIES } from '../data/cadSpec';
 import {
   BLE_RELIABILITY_EXPERIMENTS,
@@ -419,5 +420,88 @@ describe('Phase 2 simulations, CAD twin, units, & BLE contract', () => {
       estimateActivityCalories('weightlifting', 40, 'easy')
     );
     expect(getActivityCardioPct('weightlifting')).toBeLessThan(getActivityCardioPct('running'));
+  });
+
+  it('builds dynamic hemisphere-aware seasonal notes from live location & weather', () => {
+    // December: Northern Hemisphere = Hemanta (early winter), Southern Hemisphere = Grishma (summer)
+    expect(detectCurrentRitu(11, 28.61).id).toBe('hemanta');
+    expect(detectCurrentRitu(11, -33.86).id).toBe('grishma');
+    expect(detectCurrentRitu(7, -33.86).id).toBe('shishira');
+
+    expect(describeWmoCode(0, true).icon).toBe('sun');
+    expect(describeWmoCode(65, true).isWet).toBe(true);
+    expect(describeWmoCode(95, false).icon).toBe('storm');
+
+    const baseWeather: LiveWeatherSnapshot = {
+      city: 'Delhi',
+      region: 'Delhi',
+      country: 'India',
+      latitude: 28.61,
+      longitude: 77.2,
+      tempC: 9.2,
+      feelsLikeC: 7.5,
+      humidity: 32,
+      windKmh: 24,
+      highC: 22.0,
+      lowC: 8.5,
+      precipChancePct: 5,
+      weatherCode: 0,
+      conditionLabel: 'Clear sky',
+      conditionIcon: 'sun',
+      isDay: true,
+      fetchedAt: new Date().toISOString(),
+      source: 'open-meteo-city',
+    };
+
+    const coldDry = buildDynamicSeasonalNote({
+      city: 'Delhi',
+      weather: baseWeather,
+      bandAmbientC: 23.0,
+      bandHumidity: 48,
+      unitSystem: 'metric',
+      now: new Date('2026-12-23T08:00:00Z'),
+    });
+    expect(coldDry.isLive).toBe(true);
+    expect(coldDry.doshaFocus).toBe('vata');
+    expect(coldDry.title).toContain('Cold');
+    expect(coldDry.title).toContain('Delhi');
+    expect(coldDry.suggestions.some((s) => s.includes('Low humidity'))).toBe(true);
+    expect(coldDry.suggestions.some((s) => s.includes('Wide temperature swing'))).toBe(true);
+    expect(coldDry.bandComparison).toContain('warmer than outdoor');
+
+    const heatwave = buildDynamicSeasonalNote({
+      city: 'Sydney',
+      weather: { ...baseWeather, city: 'Sydney', region: 'NSW', latitude: -33.86, tempC: 36.2, feelsLikeC: 39.0, humidity: 58, windKmh: 10 },
+      bandAmbientC: 25.0,
+      bandHumidity: 50,
+      unitSystem: 'imperial',
+      now: new Date('2026-12-23T08:00:00Z'),
+    });
+    expect(heatwave.ritu.id).toBe('grishma');
+    expect(heatwave.doshaFocus).toBe('pitta');
+    expect(heatwave.hemisphereLabel).toBe('Southern Hemisphere');
+    expect(heatwave.title).toContain('°F');
+    expect(heatwave.bandComparison).toContain('cooler than outdoor');
+
+    const rainNote = buildDynamicSeasonalNote({
+      city: 'Mumbai',
+      weather: { ...baseWeather, city: 'Mumbai', tempC: 27.4, humidity: 86, weatherCode: 65, precipChancePct: 90, conditionLabel: 'Heavy rain', conditionIcon: 'rain' },
+      bandAmbientC: 26.8,
+      bandHumidity: 70,
+      now: new Date('2026-07-15T08:00:00Z'),
+    });
+    expect(rainNote.doshaFocus).toBe('kapha');
+    expect(rainNote.suggestions.some((s) => s.includes('Damp air'))).toBe(true);
+
+    const offline = buildDynamicSeasonalNote({
+      city: 'Pune',
+      weather: null,
+      bandAmbientC: 26.8,
+      bandHumidity: 55,
+      now: new Date('2026-05-10T08:00:00Z'),
+    });
+    expect(offline.isLive).toBe(false);
+    expect(offline.season).toContain('May');
+    expect(offline.title).toContain('Pune');
   });
 });

@@ -671,7 +671,19 @@ export function buildContextualOpening(
 export function generateAskResponse(
   query: string,
   state: AroviaState,
-  today: DaySummarySnapshot
+  today: DaySummarySnapshot,
+  seasonalOverride?: {
+    locationLabel: string;
+    seasonName: string;
+    months: string;
+    dominantShift: string;
+    summary: string;
+    favorTastes: string;
+    tempC: number | null;
+    humidity: number | null;
+    conditionLabel: string;
+    isLive: boolean;
+  }
 ): ChatMessage {
   const q = query.trim();
   const lower = q.toLowerCase();
@@ -993,17 +1005,29 @@ export function generateAskResponse(
     };
   }
 
-  if (/ritucharya|season|hemanta|shishira|vasanta|grishma|varsha|sharad|monsoon|winter|summer/i.test(lower)) {
+  if (/ritucharya|season|hemanta|shishira|vasanta|grishma|varsha|sharad|monsoon|winter|summer|weather|temperature outside|humidity outside/i.test(lower)) {
     const ritu = detectCurrentRitu();
+    const s = seasonalOverride;
+    const outdoorLine =
+      s && s.isLive && s.tempC !== null
+        ? `Live in ${s.locationLabel}: ${formatTemp(s.tempC, state.unitSystem)} · ${s.humidity ?? '—'}% RH · ${s.conditionLabel}. `
+        : `Location: ${state.user.city}. `;
+    const seasonTitle = s?.seasonName ?? ritu.name;
+    const seasonMonths = s?.months ?? ritu.months;
+    const shift = s?.dominantShift ?? ritu.dominantShift;
+    const summary = s?.summary ?? ritu.summary;
+    const tastes = (s?.favorTastes ?? ritu.favorTastes).toLowerCase();
     return {
       id: `msg-${Date.now()}-a`,
       role: 'assistant',
-      text: `Current Indian season (Ritucharya): ${ritu.name} (${ritu.months}). ${ritu.dominantShift}. ${ritu.summary} Favor ${ritu.favorTastes.toLowerCase()} tastes and compare against your vented SHT45 ambient reading (${today.ambientTemp?.toFixed(1) ?? '—'}°C).`,
+      text: `${outdoorLine}Active Ritucharya: ${seasonTitle} (${seasonMonths}). ${shift}. ${summary} Favor ${tastes} tastes and compare against your band ambient air (${formatTemp(today.ambientTemp, state.unitSystem)}).`,
       createdAt: 'Just now',
       evidence: {
-        label: 'Ritucharya × SHT45 context',
-        detail: `${ritu.name} · Ambient ${today.ambientTemp?.toFixed(1) ?? '—'}°C · ${today.humidity ?? '—'}% RH`,
-        freshness: freshLabel,
+        label: s?.isLive ? 'Live weather × Ritucharya' : 'Ritucharya × SHT45 context',
+        detail: s?.isLive && s.tempC !== null
+          ? `${s.locationLabel} ${formatTemp(s.tempC, state.unitSystem)} · ${s.humidity ?? '—'}% RH · Band ${formatTemp(today.ambientTemp, state.unitSystem)}`
+          : `${seasonTitle} · Band ${formatTemp(today.ambientTemp, state.unitSystem)} · ${today.humidity ?? '—'}% RH`,
+        freshness: s?.isLive ? 'Live Open-Meteo' : freshLabel,
         confidence: 'high',
       },
       limits: 'Seasonal lifestyle guide (Draft · pending practitioner review).',

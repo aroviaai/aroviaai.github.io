@@ -11,7 +11,16 @@ import {
   type BackendHealth,
   type ServerDoshaEvaluation,
 } from '../lib/apiClient';
-import { AGNI_PROFILES, detectCurrentRitu, type AgniStateKey } from '../data/ayurveda';
+import { AGNI_PROFILES, type AgniStateKey } from '../data/ayurveda';
+import {
+  buildDynamicSeasonalNote,
+  fetchWeatherForCity,
+  fetchWeatherForCurrentGps,
+  isWeatherCacheFresh,
+  loadCachedWeather,
+  type DynamicSeasonalNote,
+  type LiveWeatherSnapshot,
+} from '../lib/seasonalWeather';
 import {
   buildContextualOpening,
   computeDynamicDoshaAdjustments,
@@ -120,6 +129,12 @@ interface AroviaContextValue {
   saveTongueObservation: (id: string, label: string) => void;
   backendHealth: BackendHealth;
   lastServerEval: ServerDoshaEvaluation | null;
+  seasonalNote: DynamicSeasonalNote;
+  liveWeather: LiveWeatherSnapshot | null;
+  weatherLoading: boolean;
+  weatherError: string | null;
+  refreshSeasonalWeather: (cityOverride?: string) => Promise<void>;
+  useGpsLocationForSeason: () => Promise<void>;
   syncBackendNow: () => Promise<void>;
   pullBackendState: () => Promise<void>;
   evaluateDoshaOnServer: () => Promise<ServerDoshaEvaluation | null>;
@@ -190,6 +205,9 @@ export const AroviaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isSyncing, setIsSyncing] = useState(false);
   const [backendHealth, setBackendHealth] = useState<BackendHealth>({ online: false });
   const [lastServerEval, setLastServerEval] = useState<ServerDoshaEvaluation | null>(null);
+  const [liveWeather, setLiveWeather] = useState<LiveWeatherSnapshot | null>(() => loadCachedWeather(state.user.city));
+  const [weatherLoading, setWeatherLoading] = useState(false);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
   const bleConnRef = React.useRef<BleLiveConnection | null>(null);
   const [activeGlossaryTermId, setActiveGlossaryTermId] = useState<string | null>(null);
   const [breathingOpen, setBreathingOpen] = useState(false);
@@ -237,6 +255,52 @@ export const AroviaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       active = false;
     };
   }, []);
+
+  const seasonalNote = useMemo(
+    () =>
+      buildDynamicSeasonalNote({
+        city: state.user.city,
+        weather: liveWeather,
+        bandAmbientC: currentDay.ambientTemp,
+        bandHumidity: currentDay.humidity,
+        unitSystem: state.unitSystem,
+      }),
+    [state.user.city, state.unitSystem, liveWeather, currentDay.ambientTemp, currentDay.humidity]
+  );
+
+  // Auto-sync live weather when city changes or cache expires (>30 min)
+  useEffect(() => {
+    const city = state.user.city.trim();
+    if (!city) return;
+    const cached = loadCachedWeather(city);
+    if (cached && isWeatherCacheFresh(cached)) {
+      setLiveWeather(cached);
+      setWeatherError(null);
+      return;
+    }
+    if (cached) {
+      setLiveWeather(cached);
+    }
+    let active = true;
+    setWeatherLoading(true);
+    setWeatherError(null);
+    fetchWeatherForCity(city)
+      .then((snap) => {
+        if (!active) return;
+        setLiveWeather(snap);
+        setWeatherError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setWeatherError(err instanceof Error ? err.message : 'Unable to refresh weather');
+      })
+      .finally(() => {
+        if (active) setWeatherLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [state.user.city]);
 
   const showToast = useCallback((message: string) => {
     const id = Date.now();
@@ -836,7 +900,21 @@ export const AroviaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           text: clean,
           createdAt: 'Just now',
         };
-        const aiMsg: ChatMessage = { ...generateAskResponse(clean, prev, currentDay), id: targetMsgId };
+        const aiMsg: ChatMessage = {
+          ...generateAskResponse(clean, prev, currentDay, {
+            locationLabel: seasonalNote.locationLabel,
+            seasonName: seasonalNote.ritu.name,
+            months: seasonalNote.ritu.months,
+            dominantShift: seasonalNote.ritu.dominantShift,
+            summary: seasonalNote.body,
+            favorTastes: seasonalNote.favorTastes,
+            tempC: seasonalNote.tempC,
+            humidity: seasonalNote.humidity,
+            conditionLabel: seasonalNote.conditionLabel,
+            isLive: seasonalNote.isLive,
+          }),
+          id: targetMsgId,
+        };
         return {
           ...prev,
           chatThreads: prev.chatThreads.map((t) =>
@@ -857,7 +935,10 @@ export const AroviaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const threadIdSnapshot = targetThreadId;
         const ctxPayload = {
           agniState: state.agniState ?? 'sama',
-          season: detectCurrentRitu().name,
+          season: seasonalNote.ritu.name,
+          city: seasonalNote.locationLabel,
+          outdoorTempC: seasonalNote.tempC,
+          humidity: seasonalNote.humidity,
           prakriti: state.prakriti.typeLabel,
           vataPct: currentDay.vataPct,
           pittaPct: currentDay.pittaPct,
@@ -896,7 +977,7 @@ export const AroviaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           .catch(() => undefined);
       }
     },
-    [backendHealth.online, currentDay, state.agniState, state.prakriti.typeLabel]
+    [backendHealth.online, currentDay, seasonalNote, state.agniState, state.prakriti.typeLabel]
   );
 
   const setChatFeedback = useCallback(
@@ -1086,6 +1167,57 @@ export const AroviaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [showToast]
   );
 
+  const refreshSeasonalWeather = useCallback(
+    async (cityOverride?: string) => {
+      const targetCity = (cityOverride ?? state.user.city).trim();
+      if (!targetCity) {
+        setWeatherError('Set a city name to fetch local weather');
+        return;
+      }
+      setWeatherLoading(true);
+      setWeatherError(null);
+      try {
+        const snap = await fetchWeatherForCity(targetCity);
+        setLiveWeather(snap);
+        if (cityOverride && cityOverride.trim() && cityOverride.trim() !== state.user.city) {
+          setState((prev) => ({
+            ...prev,
+            user: { ...prev.user, city: snap.city },
+          }));
+        }
+        showToast(`Weather updated for ${snap.city} (${Math.round(snap.tempC)}°C)`);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Unable to refresh weather';
+        setWeatherError(msg);
+        showToast(msg);
+      } finally {
+        setWeatherLoading(false);
+      }
+    },
+    [state.user.city, showToast]
+  );
+
+  const useGpsLocationForSeason = useCallback(async () => {
+    setWeatherLoading(true);
+    setWeatherError(null);
+    try {
+      const snap = await fetchWeatherForCurrentGps();
+      setLiveWeather(snap);
+      setState((prev) => ({
+        ...prev,
+        user: { ...prev.user, city: snap.city },
+        device: { ...prev.device, locationLogsEnabled: true },
+      }));
+      showToast(`Live weather set to ${snap.city} (${Math.round(snap.tempC)}°C)`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Location unavailable';
+      setWeatherError(msg);
+      showToast(msg);
+    } finally {
+      setWeatherLoading(false);
+    }
+  }, [showToast]);
+
   const syncBackendNow = useCallback(async () => {
     const updatedAt = await pushStateToBackend(state);
     const h = await checkBackendHealth();
@@ -1119,7 +1251,7 @@ export const AroviaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       steps: currentDay.steps,
       activityPattern: currentDay.activityPattern,
       agniState: state.agniState ?? 'sama',
-      season: detectCurrentRitu().id,
+      season: seasonalNote.ritu.id,
       foodLogs: todayMeals,
       morningCheckIn: state.morningCheckIn,
       eveningCheckIn: state.eveningCheckIn,
@@ -1137,7 +1269,7 @@ export const AroviaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       showToast('Backend offline — using local estimates');
     }
     return result;
-  }, [currentDay, state, showToast]);
+  }, [currentDay, seasonalNote.ritu.id, state, showToast]);
 
   const uploadSampleTelemetryToServer = useCallback(async () => {
     const nowSec = Math.floor(Date.now() / 1000);
@@ -1252,6 +1384,12 @@ export const AroviaProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         saveTongueObservation,
         backendHealth,
         lastServerEval,
+        seasonalNote,
+        liveWeather,
+        weatherLoading,
+        weatherError,
+        refreshSeasonalWeather,
+        useGpsLocationForSeason,
         syncBackendNow,
         pullBackendState,
         evaluateDoshaOnServer,

@@ -528,7 +528,7 @@ export type ScreenRoute =
   | { name: 'daily_outlook' }
   | { name: 'lesson'; lessonId: string }
   | { name: 'glossary'; highlightTerm?: string }
-  | { name: 'flashcards'; initialTab?: 'study' | 'quiz' | 'notebooklm' }
+  | { name: 'flashcards'; initialTab?: 'study' | 'match' | 'quiz'; initialDeck?: string }
   | { name: 'rhythm_log' }
   | { name: 'live_activity'; category?: ActivityCategory }
   | { name: 'add_activity'; category?: ActivityCategory }

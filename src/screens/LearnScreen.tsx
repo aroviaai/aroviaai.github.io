@@ -1,23 +1,46 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowRight,
   BookOpen,
   CheckCircle2,
   ChevronRight,
+  Clock,
+  Compass,
   Flame,
+  Grid2x2,
   Layers,
-  NotebookPen,
+  Leaf,
   Search,
   Sparkles,
+  Sun,
   Trophy,
+  Utensils,
+  Wind,
   Zap,
 } from 'lucide-react';
 import { useArovia } from '../context/AroviaContext';
 import { GLOSSARY_TERMS, LESSONS } from '../data/education';
-import { buildBuiltInFlashcards, loadStudyStore } from '../lib/studyStudio';
+import {
+  buildBuiltInFlashcards,
+  loadStudyStore,
+  TOPIC_DECKS,
+  type TopicDeckId,
+} from '../lib/studyStudio';
 import { ScreenHeader } from '../components/ui/Primitives';
 
 const CATEGORIES = ['All', 'To do', 'Done', 'Basics', 'Constitution', 'Your Data', 'Daily Rhythm', 'Seasons'] as const;
+
+const DECK_ICON: Record<TopicDeckId, React.FC<{ size?: number }>> = {
+  doshas: Compass,
+  prakriti: Leaf,
+  sensors: Activity,
+  agni: Flame,
+  clock: Clock,
+  seasons: Sun,
+  tastes: Utensils,
+  breath: Wind,
+};
 
 export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCategory = 'All' }) => {
   const { state, navigate } = useArovia();
@@ -25,10 +48,9 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
   const [query, setQuery] = useState('');
 
   const studyStore = useMemo(() => loadStudyStore(), []);
-  const builtInCards = useMemo(() => buildBuiltInFlashcards(), []);
-  const totalCards = builtInCards.length + studyStore.importedDecks.reduce((n, d) => n + d.cards.length, 0);
-  const masteredCards = Object.values(studyStore.cardBox).filter((b) => b === 2).length;
-  const dueCards = Math.max(0, totalCards - masteredCards);
+  const allCards = useMemo(() => buildBuiltInFlashcards(), []);
+  const masteredCards = allCards.filter((c) => studyStore.cardBox[c.id] === 2).length;
+  const dueCards = Math.max(0, allCards.length - masteredCards);
 
   const completedCount = LESSONS.filter((l) => state.lessonProgress[l.id]?.completed).length;
   const nextLesson = LESSONS.find((l) => !state.lessonProgress[l.id]?.completed) ?? LESSONS[0];
@@ -70,7 +92,7 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
         }
       />
 
-      {/* Hero Progress & Continue CTA */}
+      {/* Hero Learning Path Card */}
       <div
         className="rounded-[20px] p-4 flex flex-col gap-3"
         style={{
@@ -85,7 +107,7 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
               Your learning path
             </span>
             <div className="text-[20px] font-bold tracking-[-0.02em] mt-0.5 tabular-nums">
-              {completedCount} of {LESSONS.length} lessons · {progressPct}%
+              {masteredCards}/{allCards.length} cards · {completedCount}/{LESSONS.length} topics
             </div>
           </div>
           <span
@@ -100,31 +122,27 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
         <div className="w-full h-[6px] rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.22)' }}>
           <div
             className="h-full rounded-full transition-all duration-300"
-            style={{ width: `${Math.max(4, progressPct)}%`, background: '#FAF7F2' }}
+            style={{ width: `${Math.max(4, Math.round(((masteredCards / Math.max(1, allCards.length)) * 60) + progressPct * 0.4))}%`, background: '#FAF7F2' }}
           />
         </div>
 
         <div className="flex items-center justify-between gap-2">
           <div className="text-[12px] opacity-90 truncate">
-            {completedCount < LESSONS.length ? `Up next: ${nextLesson.code} · ${nextLesson.title}` : 'All lessons finished — try Quiz Blitz!'}
+            {dueCards > 0 ? `${dueCards} flashcards waiting` : `Next: ${nextLesson.code} · ${nextLesson.title}`}
           </div>
           <button
             type="button"
-            onClick={() =>
-              completedCount < LESSONS.length
-                ? navigate({ name: 'lesson', lessonId: nextLesson.id })
-                : navigate({ name: 'flashcards', initialTab: 'quiz' })
-            }
+            onClick={() => navigate({ name: 'flashcards', initialTab: 'study', initialDeck: dueCards > 0 ? 'due' : 'all' })}
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[12px] font-bold border-0 cursor-pointer shrink-0 transition active:scale-95"
             style={{ background: '#FAF7F2', color: '#1F4B43' }}
           >
-            {completedCount < LESSONS.length ? 'Continue' : 'Play'}
+            Flip cards
             <ArrowRight size={13} />
           </button>
         </div>
       </div>
 
-      {/* 2x2 Interactive Study Studio Grid */}
+      {/* 2x2 Interactive Arcade Grid */}
       <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
@@ -142,7 +160,28 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
               Flashcards
             </div>
             <div className="text-[11.5px] tabular-nums mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              {totalCards} cards · {dueCards} due
+              {allCards.length} flip cards · 8 decks
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate({ name: 'flashcards', initialTab: 'match' })}
+          className="card-surface p-3.5 rounded-[18px] text-left cursor-pointer flex flex-col gap-2 transition active:scale-[0.98]"
+        >
+          <span
+            className="w-9 h-9 rounded-[11px] flex items-center justify-center"
+            style={{ background: 'var(--brand-pitta-bg)', color: 'var(--brand-terracotta)' }}
+          >
+            <Grid2x2 size={18} />
+          </span>
+          <div>
+            <div className="text-[14px] font-bold" style={{ color: 'var(--text-primary)' }}>
+              Match Game
+            </div>
+            <div className="text-[11.5px] tabular-nums mt-0.5" style={{ color: 'var(--text-muted)' }}>
+              {studyStore.bestMatchSec !== null ? `Best ${studyStore.bestMatchSec}s · pair up!` : 'Pair term ↔ meaning'}
             </div>
           </div>
         </button>
@@ -163,30 +202,7 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
               Quiz Blitz
             </div>
             <div className="text-[11.5px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              5 rapid Qs · combo XP
-            </div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate({ name: 'flashcards', initialTab: 'notebooklm' })}
-          className="card-surface p-3.5 rounded-[18px] text-left cursor-pointer flex flex-col gap-2 transition active:scale-[0.98]"
-        >
-          <span
-            className="w-9 h-9 rounded-[11px] flex items-center justify-center"
-            style={{ background: 'var(--brand-pitta-bg)', color: 'var(--brand-terracotta)' }}
-          >
-            <NotebookPen size={18} />
-          </span>
-          <div>
-            <div className="text-[14px] font-bold" style={{ color: 'var(--text-primary)' }}>
-              NotebookLM
-            </div>
-            <div className="text-[11.5px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              {studyStore.importedDecks.length > 0
-                ? `${studyStore.importedDecks.length} deck(s) imported`
-                : 'Export pack · CSV sync'}
+              5 quick Qs · combo XP
             </div>
           </div>
         </button>
@@ -213,6 +229,58 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
         </button>
       </div>
 
+      {/* Interactive Topic Decks (Learn every concept via flashcards!) */}
+      <div className="flex flex-col gap-2 pt-1">
+        <div className="flex items-center justify-between px-1">
+          <span className="label-caps" style={{ color: 'var(--text-primary)', fontSize: 10.5 }}>
+            Learn by topic · Tap to flip
+          </span>
+          <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+            8 decks
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {TOPIC_DECKS.map((deck) => {
+            const Icon = DECK_ICON[deck.id];
+            const cardsInDeck = allCards.filter((c) => c.deck === deck.id);
+            const doneInDeck = cardsInDeck.filter((c) => studyStore.cardBox[c.id] === 2).length;
+            const pct = cardsInDeck.length ? Math.round((doneInDeck / cardsInDeck.length) * 100) : 0;
+            return (
+              <button
+                key={deck.id}
+                type="button"
+                onClick={() => navigate({ name: 'flashcards', initialTab: 'study', initialDeck: deck.id })}
+                className="card-surface p-3.5 rounded-[16px] text-left cursor-pointer flex flex-col gap-2 transition active:scale-[0.98]"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span
+                    className="w-8 h-8 rounded-[10px] flex items-center justify-center shrink-0"
+                    style={{ background: deck.tintBg, color: deck.color }}
+                  >
+                    <Icon size={16} />
+                  </span>
+                  <span className="text-[10.5px] font-bold tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                    {doneInDeck}/{cardsInDeck.length}
+                  </span>
+                </div>
+                <div>
+                  <div className="text-[13.5px] font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>
+                    {deck.title}
+                  </div>
+                  <div className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
+                    {deck.subtitle}
+                  </div>
+                </div>
+                <div className="w-full h-[4px] rounded-full overflow-hidden" style={{ background: 'var(--track)' }}>
+                  <div className="h-full rounded-full transition-all duration-300" style={{ width: `${pct}%`, background: deck.color }} />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Compact Glossary Row */}
       <button
         type="button"
@@ -227,23 +295,23 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
         </span>
         <div className="flex-1 min-w-0">
           <div className="text-[13.5px] font-semibold" style={{ color: 'var(--text-primary)' }}>
-            A–Z Glossary
+            A–Z Quick Glossary
           </div>
           <div className="text-[11.5px]" style={{ color: 'var(--text-muted)' }}>
-            {GLOSSARY_TERMS.length} Sanskrit &amp; sensor terms with pronunciation
+            {GLOSSARY_TERMS.length} terms · audio-style pronunciation
           </div>
         </div>
         <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
       </button>
 
-      {/* Lessons Library Header + Search + Filters */}
+      {/* Bite-sized Interactive Card Lessons (E01–E16) */}
       <div className="flex flex-col gap-2.5 pt-1">
         <div className="flex items-center justify-between px-1">
           <span className="label-caps" style={{ color: 'var(--text-primary)', fontSize: 10.5 }}>
-            Bite-sized lessons · E01–E16
+            Card lessons · E01–E16
           </span>
           <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
-            {masteredCards}/{totalCards} cards mastered
+            {completedCount}/{LESSONS.length} done
           </span>
         </div>
 
@@ -253,7 +321,7 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search lessons (e.g. ΔT, Prakriti, Agni)..."
+            placeholder="Search any topic (ΔT, Agni, sleep)..."
             className="flex-1 bg-transparent border-0 outline-none text-[13.5px]"
             style={{ color: 'var(--text-primary)' }}
           />
@@ -283,7 +351,6 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
         </div>
       </div>
 
-      {/* Lessons List */}
       <div className="flex flex-col gap-2">
         {filtered.map((lesson) => {
           const done = Boolean(state.lessonProgress[lesson.id]?.completed);
@@ -292,40 +359,32 @@ export const LearnScreen: React.FC<{ initialCategory?: string }> = ({ initialCat
               key={lesson.id}
               type="button"
               onClick={() => navigate({ name: 'lesson', lessonId: lesson.id })}
-              className="card-surface p-3.5 rounded-[18px] text-left border-0 cursor-pointer flex items-start gap-3 w-full transition active:scale-[0.99]"
+              className="card-surface px-3.5 py-3 rounded-[16px] text-left border-0 cursor-pointer flex items-center gap-3 w-full transition active:scale-[0.99]"
             >
               <span
-                className="w-10 h-10 rounded-[12px] flex items-center justify-center shrink-0 text-[11.5px] font-bold"
+                className="w-9 h-9 rounded-[11px] flex items-center justify-center shrink-0 text-[11px] font-bold"
                 style={{
                   background: done ? 'var(--brand-green-bg)' : 'var(--surface-inset)',
                   color: done ? 'var(--brand-sage)' : 'var(--text-muted)',
                 }}
               >
-                {done ? <CheckCircle2 size={18} /> : lesson.code}
+                {done ? <CheckCircle2 size={17} /> : lesson.code}
               </span>
               <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11.5px] font-semibold" style={{ color: 'var(--brand-sage)' }}>
-                    {lesson.category} · {lesson.durationLabel}
-                  </span>
-                  {done && (
-                    <span className="text-[10.5px] font-bold" style={{ color: 'var(--brand-sage)' }}>
-                      Done
-                    </span>
-                  )}
-                </div>
-                <div className="text-[14.5px] font-semibold mt-0.5 leading-snug" style={{ color: 'var(--text-primary)' }}>
+                <div className="text-[14px] font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
                   {lesson.title}
                 </div>
-                <div className="text-muted-arovia mt-0.5 line-clamp-2">{lesson.summary}</div>
+                <div className="text-[11.5px] mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  {lesson.category} · {lesson.durationLabel} · Card deck
+                </div>
               </div>
-              <ChevronRight size={16} className="shrink-0 mt-2.5" style={{ color: 'var(--text-muted)' }} />
+              <ChevronRight size={15} className="shrink-0" style={{ color: 'var(--text-muted)' }} />
             </button>
           );
         })}
         {filtered.length === 0 && (
           <div className="card-surface p-5 text-center text-muted-arovia">
-            No lessons match “{query}”. Try clearing the filter.
+            No topics match “{query}”.
           </div>
         )}
       </div>

@@ -157,7 +157,7 @@ const AroviaShell: React.FC = () => {
       case 'glossary':
         return <GlossaryScreen highlightTerm={route.highlightTerm} />;
       case 'flashcards':
-        return <FlashcardsScreen initialTab={route.initialTab} />;
+        return <FlashcardsScreen initialTab={route.initialTab} initialDeck={route.initialDeck} />;
       case 'weekly_checkin':
         return <WeeklyCheckInScreen />;
       case 'daily_checkin':

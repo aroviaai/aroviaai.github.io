@@ -1,44 +1,78 @@
 import {
   AGNI_PROFILES,
   DOSHA_CLOCK_WINDOWS,
+  PRANAYAMA_TECHNIQUES,
   RITU_SEASONS,
   SHAD_RASA_MATRIX,
 } from '../data/ayurveda';
 import { GLOSSARY_TERMS, LESSONS } from '../data/education';
 
-export type BuiltInDeckId = 'all' | 'due' | 'ayurveda' | 'sensors' | 'seasons' | 'glossary';
+export type TopicDeckId =
+  | 'doshas'
+  | 'prakriti'
+  | 'sensors'
+  | 'agni'
+  | 'clock'
+  | 'seasons'
+  | 'tastes'
+  | 'breath';
+
+export type DeckFilterId = 'all' | 'due' | TopicDeckId;
+
+export interface TopicDeckMeta {
+  id: TopicDeckId;
+  title: string;
+  subtitle: string;
+  color: string;
+  tintBg: string;
+}
+
+export const TOPIC_DECKS: TopicDeckMeta[] = [
+  { id: 'doshas', title: 'Doshas 101', subtitle: 'Vata · Pitta · Kapha', color: 'var(--brand-sand)', tintBg: 'var(--brand-amber-bg)' },
+  { id: 'prakriti', title: 'Prakriti & Vikriti', subtitle: 'Birth vs today', color: 'var(--brand-sage)', tintBg: 'var(--brand-green-bg)' },
+  { id: 'sensors', title: 'Band & ΔT', subtitle: 'TMP119 · SHT45 · PPG', color: 'var(--brand-terracotta)', tintBg: 'var(--brand-pitta-bg)' },
+  { id: 'agni', title: 'Agni & Digestion', subtitle: '4 fire states', color: 'var(--brand-sand)', tintBg: 'var(--brand-amber-bg)' },
+  { id: 'clock', title: 'Dosha Clock', subtitle: '24-hr rhythm', color: 'var(--brand-sage)', tintBg: 'var(--brand-green-bg)' },
+  { id: 'seasons', title: '6 Seasons', subtitle: 'Ritucharya shifts', color: 'var(--brand-terracotta)', tintBg: 'var(--brand-pitta-bg)' },
+  { id: 'tastes', title: '6 Tastes', subtitle: 'Shad Rasa & food', color: 'var(--brand-sand)', tintBg: 'var(--brand-amber-bg)' },
+  { id: 'breath', title: 'Breath & Ojas', subtitle: 'Pranayama & calm', color: 'var(--brand-sage)', tintBg: 'var(--brand-green-bg)' },
+];
 
 export interface StudyCard {
   id: string;
-  deck: 'ayurveda' | 'sensors' | 'seasons' | 'glossary' | 'notebooklm';
+  deck: TopicDeckId;
   front: string;
   back: string;
+  /** Short term label used in the Match Game */
+  matchTerm: string;
+  /** Ultra-short meaning used in the Match Game */
+  matchDef: string;
   tag: string;
-  hint?: string;
+  example?: string;
   sanskrit?: string;
   lessonId?: string;
 }
 
-export interface ImportedDeck {
-  id: string;
-  name: string;
-  source: 'notebooklm-csv' | 'notebooklm-paste' | 'backend-ai';
-  createdAt: string;
-  cards: StudyCard[];
+export interface MatchTile {
+  uid: string;
+  pairId: string;
+  kind: 'term' | 'def';
+  label: string;
 }
 
 export interface StudyStoreState {
-  /** cardId -> Leitner box (0=learning/again, 1=hard, 2=good/mastered) */
+  /** cardId -> Leitner box (0=again, 1=good, 2=mastered) */
   cardBox: Record<string, 0 | 1 | 2>;
   xp: number;
   streakDays: number;
   lastStudyDate: string | null;
   quizzesCompleted: number;
-  importedDecks: ImportedDeck[];
+  bestMatchSec: number | null;
 }
 
 export interface QuizBlitzItem {
   id: string;
+  deck: TopicDeckId;
   prompt: string;
   options: string[];
   correctIndex: number;
@@ -47,7 +81,7 @@ export interface QuizBlitzItem {
   lessonId?: string;
 }
 
-const STUDY_STORE_KEY = 'arovia_study_studio_v1';
+const STUDY_STORE_KEY = 'arovia_study_studio_v2';
 
 export function todayIsoDate(): string {
   const d = new Date();
@@ -61,7 +95,7 @@ export function loadStudyStore(): StudyStoreState {
     streakDays: 0,
     lastStudyDate: null,
     quizzesCompleted: 0,
-    importedDecks: [],
+    bestMatchSec: null,
   };
   if (typeof window === 'undefined') return fallback;
   try {
@@ -74,7 +108,7 @@ export function loadStudyStore(): StudyStoreState {
       streakDays: typeof parsed.streakDays === 'number' && Number.isFinite(parsed.streakDays) ? parsed.streakDays : 0,
       lastStudyDate: typeof parsed.lastStudyDate === 'string' ? parsed.lastStudyDate : null,
       quizzesCompleted: typeof parsed.quizzesCompleted === 'number' ? parsed.quizzesCompleted : 0,
-      importedDecks: Array.isArray(parsed.importedDecks) ? parsed.importedDecks : [],
+      bestMatchSec: typeof parsed.bestMatchSec === 'number' && Number.isFinite(parsed.bestMatchSec) ? parsed.bestMatchSec : null,
     };
   } catch {
     return fallback;
@@ -110,311 +144,422 @@ export function bumpStudyStreakAndXp(store: StudyStoreState, xpDelta: number, da
   };
 }
 
+function deckForLesson(lessonId: string): TopicDeckId {
+  if (lessonId === 'E01' || lessonId === 'E03' || lessonId === 'E12') return 'doshas';
+  if (lessonId === 'E02' || lessonId === 'E08' || lessonId === 'E09') return 'prakriti';
+  if (lessonId === 'E04' || lessonId === 'E05' || lessonId === 'E06' || lessonId === 'E07') return 'sensors';
+  if (lessonId === 'E10' || lessonId === 'E14') return 'clock';
+  if (lessonId === 'E11' || lessonId === 'E15') return 'seasons';
+  if (lessonId === 'E13') return 'agni';
+  return 'breath';
+}
+
 export function buildBuiltInFlashcards(): StudyCard[] {
-  const cards: StudyCard[] = [];
+  const curated: StudyCard[] = [
+    // ── DOSHAS 101 ──
+    {
+      id: 'd-vata',
+      deck: 'doshas',
+      front: 'Vata runs on which two elements?',
+      back: 'Air + Ether — movement, creativity, breath, and quick energy.',
+      matchTerm: 'Vata',
+      matchDef: 'Air + Ether · movement',
+      tag: 'Doshas 101',
+      example: 'High Vata: cold hands, restless mind',
+      sanskrit: 'वात',
+      lessonId: 'E03',
+    },
+    {
+      id: 'd-pitta',
+      deck: 'doshas',
+      front: 'Pitta runs on which two elements?',
+      back: 'Fire + Water — digestion, sharp focus, heat, and drive.',
+      matchTerm: 'Pitta',
+      matchDef: 'Fire + Water · heat & focus',
+      tag: 'Doshas 101',
+      example: 'High Pitta: acidity, feeling overheated',
+      sanskrit: 'पित्त',
+      lessonId: 'E03',
+    },
+    {
+      id: 'd-kapha',
+      deck: 'doshas',
+      front: 'Kapha runs on which two elements?',
+      back: 'Earth + Water — calm steadiness, strength, sleep, and lubrication.',
+      matchTerm: 'Kapha',
+      matchDef: 'Earth + Water · stability',
+      tag: 'Doshas 101',
+      example: 'High Kapha: sluggishness, heavy mornings',
+      sanskrit: 'कफ',
+      lessonId: 'E03',
+    },
+    {
+      id: 'd-dosha-meaning',
+      deck: 'doshas',
+      front: 'Are doshas a medical diagnosis?',
+      back: 'Never — they are a traditional pattern lens for habits, energy, and balance.',
+      matchTerm: 'Dosha',
+      matchDef: 'Traditional pattern lens',
+      tag: 'Doshas 101',
+      example: 'Not a blood test or fever score',
+      lessonId: 'E01',
+    },
+    {
+      id: 'd-vata-calm',
+      deck: 'doshas',
+      front: 'Quickest way to ground busy Vata?',
+      back: 'Warm cooked food, steady bedtime, gentle oil massage, and slow exhales.',
+      matchTerm: 'Ground Vata',
+      matchDef: 'Warmth + steady routine',
+      tag: 'Doshas 101',
+      example: 'Try warm moong soup or sesame oil',
+      lessonId: 'E03',
+    },
+    {
+      id: 'd-pitta-calm',
+      deck: 'doshas',
+      front: 'Quickest way to cool fiery Pitta?',
+      back: 'Cooling drinks, less chili, midday shade, and Sheetali breathing.',
+      matchTerm: 'Cool Pitta',
+      matchDef: 'Hydrate + ease off heat',
+      tag: 'Doshas 101',
+      example: 'Try cucumber, fennel tea, early walks',
+      lessonId: 'E03',
+    },
+    {
+      id: 'd-kapha-calm',
+      deck: 'doshas',
+      front: 'Quickest way to wake sleepy Kapha?',
+      back: 'Brisk morning movement, lighter warm meals, and skipping daytime naps.',
+      matchTerm: 'Wake Kapha',
+      matchDef: 'Brisk motion + light food',
+      tag: 'Doshas 101',
+      example: 'Morning walk + ginger tea',
+      lessonId: 'E03',
+    },
+    {
+      id: 'd-doctor',
+      deck: 'doshas',
+      front: 'When should you skip the band & call a doctor?',
+      back: 'Chest pain, trouble breathing, fainting, high fever, or lasting symptoms.',
+      matchTerm: 'Red flags',
+      matchDef: 'See a doctor, not the app',
+      tag: 'Safety',
+      example: 'India emergency: 112 / 108',
+      lessonId: 'E12',
+    },
 
-  // 1. Glossary terms
-  for (const g of GLOSSARY_TERMS) {
-    cards.push({
-      id: `gl-${g.id}`,
-      deck: g.category === 'Band & Signals' ? 'sensors' : 'glossary',
-      front: g.term,
-      back: g.shortDef,
-      tag: g.category,
-      hint: `Pronounced: ${g.pronunciation}`,
-      sanskrit: g.devanagari,
-      lessonId: g.relatedLessonId,
-    });
-  }
+    // ── PRAKRITI & VIKRITI ──
+    {
+      id: 'pv-prakriti',
+      deck: 'prakriti',
+      front: 'What is Prakriti?',
+      back: 'Your natural birth baseline — it stays mostly steady for life.',
+      matchTerm: 'Prakriti',
+      matchDef: 'Steady baseline from birth',
+      tag: 'Constitution',
+      example: 'Example: Vata-Pitta',
+      sanskrit: 'प्रकृति',
+      lessonId: 'E02',
+    },
+    {
+      id: 'pv-vikriti',
+      deck: 'prakriti',
+      front: 'What is Vikriti?',
+      back: 'Your current short-term drift caused by sleep, food, stress, or weather.',
+      matchTerm: 'Vikriti',
+      matchDef: 'Current temporary shift',
+      tag: 'Constitution',
+      example: 'Updates with weekly check-ins',
+      sanskrit: 'विकृति',
+      lessonId: 'E02',
+    },
+    {
+      id: 'pv-tridoshic',
+      deck: 'prakriti',
+      front: 'What does Tridoshic mean?',
+      back: 'All three doshas sit in roughly balanced proportion.',
+      matchTerm: 'Tridoshic',
+      matchDef: 'All 3 doshas balanced',
+      tag: 'Constitution',
+      example: 'Rare & sensitive to routine swings',
+      lessonId: 'E02',
+    },
+    {
+      id: 'pv-baseline',
+      deck: 'prakriti',
+      front: 'Why wait 10 days before comparing trends?',
+      back: 'So Arovia learns YOUR personal normal instead of generic population averages.',
+      matchTerm: '10-day baseline',
+      matchDef: 'Learns your personal range',
+      tag: 'Your Data',
+      example: 'No fake early guesses',
+      lessonId: 'E04',
+    },
+    {
+      id: 'pv-weekly',
+      deck: 'prakriti',
+      front: 'Why keep a 6-question weekly check-in?',
+      back: 'Sensors catch motion & heat; only you know digestion, mood, and sleep feel.',
+      matchTerm: 'Weekly check-in',
+      matchDef: 'Adds mind & gut context',
+      tag: 'Check-in',
+      example: 'Under 2 minutes once a week',
+      lessonId: 'E08',
+    },
+    {
+      id: 'pv-conflict',
+      deck: 'prakriti',
+      front: 'Why might a Prakriti retake shift sharply?',
+      back: 'Recent stress or illness can disguise itself as your baseline — keep both notes.',
+      matchTerm: 'Retake drift',
+      matchDef: 'Current stress masks baseline',
+      tag: 'Constitution',
+      lessonId: 'E09',
+    },
 
-  // 2. Lessons core quiz + takeaway cards
-  for (const l of LESSONS) {
-    const deck: StudyCard['deck'] =
-      l.category === 'Your Data'
-        ? 'sensors'
-        : l.category === 'Seasons' || l.category === 'Daily Rhythm'
-        ? 'seasons'
-        : 'ayurveda';
-    cards.push({
-      id: `ls-${l.id}`,
-      deck,
-      front: l.quiz.question,
-      back: `${l.quiz.options[l.quiz.correctIndex]} — ${l.quiz.explanation}`,
-      tag: `${l.code} · ${l.category}`,
-      hint: l.title,
-      lessonId: l.id,
-    });
-  }
+    // ── BAND & ΔT (SENSORS) ──
+    {
+      id: 'sn-tmp',
+      deck: 'sensors',
+      front: 'What does the TMP119 chip measure?',
+      back: 'Wrist skin temperature only — NEVER core body temperature or fever.',
+      matchTerm: 'TMP119',
+      matchDef: 'Wrist skin temp (not fever)',
+      tag: 'Sensors',
+      example: 'Typical wrist: 32.8–34.0°C',
+      lessonId: 'E05',
+    },
+    {
+      id: 'sn-sht',
+      deck: 'sensors',
+      front: 'What does the SHT45 chip measure?',
+      back: 'Vented room/surrounding air temperature & relative humidity.',
+      matchTerm: 'SHT45',
+      matchDef: 'Ambient air & humidity',
+      tag: 'Sensors',
+      example: 'Away from wrist & PCB heat',
+      lessonId: 'E05',
+    },
+    {
+      id: 'sn-dt',
+      deck: 'sensors',
+      front: 'How is ΔT calculated?',
+      back: 'TMP119 skin temp minus SHT45 ambient air — separates body from room heat.',
+      matchTerm: 'ΔT',
+      matchDef: 'Skin temp minus room air',
+      tag: 'Sensors',
+      example: '33.4°C − 26.8°C = +6.6°C',
+      lessonId: 'E05',
+    },
+    {
+      id: 'sn-ppg',
+      deck: 'sensors',
+      front: 'What does MAX86141 + SFH7072 read?',
+      back: 'Optical wrist pulse (HR) and steady-window beat intervals (HRV trend).',
+      matchTerm: 'MAX86141',
+      matchDef: 'Optical PPG heart rate',
+      tag: 'Sensors',
+      example: 'Needs snug fit + low motion',
+      lessonId: 'E06',
+    },
+    {
+      id: 'sn-bmi',
+      deck: 'sensors',
+      front: 'What does the BMI270 motion sensor do?',
+      back: 'Counts steps, flags movement rhythm, and detects wrist motion artifacts.',
+      matchTerm: 'BMI270',
+      matchDef: 'Steps & motion gating',
+      tag: 'Sensors',
+      example: 'Improves PPG signal trust',
+      lessonId: 'E04',
+    },
+    {
+      id: 'sn-fsr',
+      deck: 'sensors',
+      front: 'Why is there an FSR402 strap-fit sensor?',
+      back: 'Rejects loose-contact air gaps so bad readings never fake trends.',
+      matchTerm: 'FSR402',
+      matchDef: 'Checks strap snugness',
+      tag: 'Sensors',
+      example: 'Loose = paused heart rate',
+      lessonId: 'E07',
+    },
+    {
+      id: 'sn-eda',
+      deck: 'sensors',
+      front: 'Why is there no stress/EDA score in V1?',
+      back: 'The AD5940 sensor is deferred pending safety & real-world validation.',
+      matchTerm: 'AD5940',
+      matchDef: 'Deferred · no EDA in V1',
+      tag: 'Honesty',
+      example: 'Zero fake stress numbers',
+      lessonId: 'E04',
+    },
+    {
+      id: 'sn-swim',
+      deck: 'sensors',
+      front: 'How accurate is optical HR underwater?',
+      back: 'Weaker than dry wear — water & arm strokes scatter light pulses.',
+      matchTerm: 'Swim PPG',
+      matchDef: 'Less accurate underwater',
+      tag: 'Activity',
+      example: 'Use swim timing + effort',
+      lessonId: 'E06',
+    },
 
-  // 3. Agni profiles
+    // ── BREATH & OJAS ──
+    {
+      id: 'br-ojas',
+      deck: 'breath',
+      front: 'What is Ojas in Ayurveda?',
+      back: 'Deep resilience and steady vitality built through rest, warm food & calm.',
+      matchTerm: 'Ojas',
+      matchDef: 'Resilience & calm vitality',
+      tag: 'Vitality',
+      example: 'Not a wearable sensor number',
+      sanskrit: 'ओजस्',
+      lessonId: 'E16',
+    },
+    {
+      id: 'br-ama',
+      deck: 'breath',
+      front: 'What is Ama?',
+      back: 'Traditional idea of sluggish/undigested residue — deferred from V1 scoring.',
+      matchTerm: 'Ama',
+      matchDef: 'Incomplete digestion idea',
+      tag: 'Ayurveda',
+      sanskrit: 'आम',
+      lessonId: 'E01',
+    },
+    {
+      id: 'br-abhyanga',
+      deck: 'breath',
+      front: 'What is Abhyanga?',
+      back: 'Warm oil self-massage (often sesame) before bathing to calm Vata.',
+      matchTerm: 'Abhyanga',
+      matchDef: 'Warm oil self-massage',
+      tag: 'Ritual',
+      example: 'Great in cool dry weather',
+      sanskrit: 'अभ्यङ्ग',
+    },
+  ];
+
+  // Auto-add compact cards for Agni profiles
   for (const p of Object.values(AGNI_PROFILES)) {
-    cards.push({
+    const shortName = p.title.split(' (')[0];
+    curated.push({
       id: `ag-${p.key}`,
-      deck: 'ayurveda',
-      front: `What characterizes ${p.title}?`,
-      back: `${p.summary} Signs: ${p.signs.slice(0, 2).join(', ')}.`,
+      deck: 'agni',
+      front: `What is ${shortName}?`,
+      back: p.summary,
+      matchTerm: shortName,
+      matchDef: p.key === 'sama' ? 'Balanced, steady hunger' : p.key === 'vishama' ? 'Irregular · gas/bloating' : p.key === 'tikshna' ? 'Sharp · fast/acidity' : 'Slow · heavy after meals',
       tag: 'Agni',
+      example: p.signs[0],
       sanskrit: p.sanskrit,
       lessonId: 'E13',
     });
   }
+  curated.push({
+    id: 'ag-meaning',
+    deck: 'agni',
+    front: 'Why does Ayurveda track Agni first?',
+    back: 'Steady digestion is viewed as the root of clear energy and balanced doshas.',
+    matchTerm: 'Agni',
+    matchDef: 'Digestive fire & steadiness',
+    tag: 'Agni',
+    example: 'Self-reported, not measured',
+    sanskrit: 'अग्नि',
+    lessonId: 'E13',
+  });
 
-  // 4. 6 Indian Seasons (Ritucharya)
-  for (const r of RITU_SEASONS) {
-    cards.push({
-      id: `rt-${r.id}`,
-      deck: 'seasons',
-      front: `${r.name} (${r.months}): which dosha & tastes?`,
-      back: `Focus: ${r.focusDosha.toUpperCase()} · Favor ${r.favorTastes}. ${r.dominantShift}.`,
-      tag: 'Ritucharya',
-      sanskrit: r.sanskrit,
-      lessonId: 'E15',
-    });
-  }
-
-  // 5. 24-Hour Dosha Clock
+  // Auto-add compact cards for the 24-hr Dosha Clock
   for (const w of DOSHA_CLOCK_WINDOWS) {
-    cards.push({
+    curated.push({
       id: `clk-${w.id}`,
-      deck: 'seasons',
-      front: `Which dosha dominates ${w.label}?`,
-      back: `${w.headline}. Best for: ${w.bestFor.slice(0, 2).join(', ')}.`,
+      deck: 'clock',
+      front: `Who leads ${w.label}?`,
+      back: `${w.headline.split(' · ')[0]} — ${w.headline.split(' · ')[1]}.`,
+      matchTerm: w.label,
+      matchDef: w.headline.split(' · ')[0],
       tag: 'Dosha Clock',
+      example: `Best: ${w.bestFor[0]}`,
       lessonId: 'E14',
     });
   }
 
-  // 6. Shad Rasa (6 Tastes)
+  // Auto-add compact cards for all 6 Indian Seasons (Ritucharya)
+  for (const r of RITU_SEASONS) {
+    const shortName = r.name.split(' (')[0];
+    curated.push({
+      id: `rt-${r.id}`,
+      deck: 'seasons',
+      front: `${shortName} (${r.months}) — main focus?`,
+      back: `${r.focusDosha.toUpperCase()} balance · Favor ${r.favorTastes}.`,
+      matchTerm: shortName,
+      matchDef: `${r.months} · ${r.focusDosha.toUpperCase()}`,
+      tag: 'Ritucharya',
+      example: r.ahara[0],
+      sanskrit: r.sanskrit,
+      lessonId: 'E15',
+    });
+  }
+  curated.push({
+    id: 'rt-sandhi',
+    deck: 'seasons',
+    front: 'What is Ritu Sandhi?',
+    back: 'The 2-week season changeover — shift food & habits gradually.',
+    matchTerm: 'Ritu Sandhi',
+    matchDef: '2-week season transition',
+    tag: 'Ritucharya',
+    example: 'Last week of old + 1st of new',
+    lessonId: 'E15',
+  });
+
+  // Auto-add compact cards for all 6 Tastes (Shad Rasa)
   for (const t of SHAD_RASA_MATRIX) {
-    cards.push({
+    curated.push({
       id: `sr-${t.taste.toLowerCase()}`,
-      deck: 'ayurveda',
-      front: `${t.taste} (${t.sanskrit}) taste — effect on V / P / K?`,
-      back: `Vata ${t.vata} · Pitta ${t.pitta} · Kapha ${t.kapha}. Elements: ${t.elements}. Examples: ${t.examples}.`,
+      deck: 'tastes',
+      front: `${t.taste} (${t.sanskrit}) — effect on V / P / K?`,
+      back: `V ${t.vata} · P ${t.pitta} · K ${t.kapha} (${t.elements})`,
+      matchTerm: `${t.taste} (${t.sanskrit})`,
+      matchDef: `V${t.vata} P${t.pitta} K${t.kapha}`,
       tag: 'Shad Rasa',
-      hint: '↓ pacifies · ↑ increases',
+      example: t.examples,
     });
   }
 
-  return cards;
-}
-
-/**
- * RFC-4180 aware parser for two-column CSV or TSV exports downloaded from
- * Google NotebookLM (Studio -> Flashcard set -> More menu -> Download set).
- */
-export function parseNotebookLmCsv(rawText: string): {
-  cards: StudyCard[];
-  skipped: number;
-} {
-  const text = rawText.replace(/^\uFEFF/, '').trim();
-  if (!text) return { cards: [], skipped: 0 };
-
-  // Detect tab-delimited vs comma-delimited from first non-empty line
-  const firstLine = text.split(/\r?\n/)[0] ?? '';
-  const delimiter = firstLine.includes('\t') && !firstLine.includes(',') ? '\t' : ',';
-
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    const next = text[i + 1];
-
-    if (inQuotes) {
-      if (ch === '"' && next === '"') {
-        cell += '"';
-        i++;
-      } else if (ch === '"') {
-        inQuotes = false;
-      } else {
-        cell += ch;
-      }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === delimiter) {
-      row.push(cell.trim());
-      cell = '';
-    } else if (ch === '\r' && next === '\n') {
-      row.push(cell.trim());
-      rows.push(row);
-      row = [];
-      cell = '';
-      i++;
-    } else if (ch === '\n' || ch === '\r') {
-      row.push(cell.trim());
-      rows.push(row);
-      row = [];
-      cell = '';
-    } else {
-      cell += ch;
-    }
-  }
-  row.push(cell.trim());
-  if (row.some((c) => c.length > 0)) rows.push(row);
-
-  const HEADER_LEFT = /^(front|question|term|prompt|q)$/i;
-  const HEADER_RIGHT = /^(back|answer|definition|response|a)$/i;
-  const seen = new Set<string>();
-  const cards: StudyCard[] = [];
-  let skipped = 0;
-
-  rows.forEach((cols, idx) => {
-    const front = (cols[0] ?? '').trim();
-    const back = cols.slice(1).join(delimiter === '\t' ? ' ' : ', ').trim();
-    if (idx === 0 && HEADER_LEFT.test(front) && HEADER_RIGHT.test(back)) {
-      return;
-    }
-    if (!front && !back) {
-      return;
-    }
-    if (!front || !back) {
-      skipped++;
-      return;
-    }
-    const key = `${front.toLowerCase()}||${back.toLowerCase()}`;
-    if (seen.has(key)) {
-      skipped++;
-      return;
-    }
-    seen.add(key);
-    cards.push({
-      id: `nlm-${Date.now()}-${idx}`,
-      deck: 'notebooklm',
-      front,
-      back,
-      tag: 'NotebookLM',
+  // Auto-add compact cards for the 4 Pranayama techniques
+  for (const tech of PRANAYAMA_TECHNIQUES) {
+    const rhythm = [
+      `In ${tech.inhaleSec}s`,
+      tech.holdSec > 0 ? `Hold ${tech.holdSec}s` : null,
+      `Out ${tech.exhaleSec}s`,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    curated.push({
+      id: `pr-${tech.id}`,
+      deck: 'breath',
+      front: `${tech.name} — best for?`,
+      back: tech.bestFor,
+      matchTerm: tech.name.split(' (')[0],
+      matchDef: tech.bestFor,
+      tag: 'Pranayama',
+      example: rhythm,
+      sanskrit: tech.sanskrit,
+      lessonId: 'E16',
     });
-  });
-
-  return { cards, skipped };
-}
-
-export type SourcePackScope = 'all' | 'ayurveda' | 'sensors';
-
-export function buildNotebookLmSourcePack(scope: SourcePackScope = 'all'): {
-  filename: string;
-  markdown: string;
-  itemCount: number;
-} {
-  const lines: string[] = [
-    '# AROVIA.AI Study Source Pack (for Google NotebookLM)',
-    '',
-    '> Wellness education only (Draft · Pending practitioner review). Never diagnoses medical conditions or fever.',
-    '',
-  ];
-  let itemCount = 0;
-
-  const selectedLessons = LESSONS.filter((l) => {
-    if (scope === 'ayurveda') return l.category !== 'Your Data';
-    if (scope === 'sensors') return l.category === 'Your Data' || l.id === 'E04' || l.id === 'E05';
-    return true;
-  });
-
-  lines.push('## Lessons', '');
-  for (const l of selectedLessons) {
-    itemCount++;
-    lines.push(`### ${l.code}: ${l.title} (${l.category})`);
-    lines.push(l.summary, '');
-    for (const p of l.bodyParagraphs) lines.push(p, '');
-    lines.push('Key takeaways:');
-    for (const k of l.keyTakeaways) lines.push(`- ${k}`);
-    lines.push('', `Quick check: ${l.quiz.question}`, `Answer: ${l.quiz.options[l.quiz.correctIndex]} — ${l.quiz.explanation}`, '');
   }
 
-  if (scope !== 'sensors') {
-    lines.push('## Classical Ayurveda Reference', '', '### 4 States of Agni');
-    for (const p of Object.values(AGNI_PROFILES)) {
-      itemCount++;
-      lines.push(`- **${p.title}**: ${p.summary} Signs: ${p.signs.join(', ')}.`);
-    }
-    lines.push('', '### 24-Hour Dosha Clock');
-    for (const w of DOSHA_CLOCK_WINDOWS) {
-      itemCount++;
-      lines.push(`- **${w.label} — ${w.headline}**: ${w.description}`);
-    }
-    lines.push('', '### 6 Indian Seasons (Ritucharya)');
-    for (const r of RITU_SEASONS) {
-      itemCount++;
-      lines.push(`- **${r.name} (${r.months})**: ${r.dominantShift}. Favor ${r.favorTastes}. ${r.summary}`);
-    }
-    lines.push('', '### 6 Tastes (Shad Rasa)');
-    for (const t of SHAD_RASA_MATRIX) {
-      itemCount++;
-      lines.push(`- **${t.taste} (${t.sanskrit})**: Vata ${t.vata}, Pitta ${t.pitta}, Kapha ${t.kapha}. Examples: ${t.examples}.`);
-    }
-    lines.push('');
-  }
-
-  const selectedTerms = GLOSSARY_TERMS.filter((g) => {
-    if (scope === 'ayurveda') return g.category !== 'Band & Signals';
-    if (scope === 'sensors') return g.category === 'Band & Signals';
-    return true;
-  });
-
-  lines.push('## Glossary', '');
-  for (const g of selectedTerms) {
-    itemCount++;
-    lines.push(`- **${g.term}** (${g.pronunciation}): ${g.fullDef}`);
-  }
-
-  const suffix = scope === 'all' ? 'full' : scope;
-  return {
-    filename: `arovia-notebooklm-pack-${suffix}.md`,
-    markdown: lines.join('\n'),
-    itemCount,
-  };
-}
-
-export const NOTEBOOKLM_PROMPTS = [
-  {
-    id: 'flashcards',
-    title: 'Generate Flashcard Deck',
-    label: 'CSV ready',
-    prompt:
-      'Create 15 clear, concise flashcards from this AROVIA.AI source pack covering Doshas, Agni, Ritucharya, and wrist sensor honesty (TMP119 vs SHT45, no fever claims). Keep each front under 12 words and each back under 28 words.',
-  },
-  {
-    id: 'podcast',
-    title: 'Audio Overview (Podcast)',
-    label: 'Listen',
-    prompt:
-      'Make a calm, friendly 5-minute two-host audio explainer connecting Ayurveda’s Dosha Clock, Agni, and 6 seasons with how a wellness band separates skin temperature from ambient air.',
-  },
-  {
-    id: 'quiz',
-    title: 'Practice Quiz',
-    label: 'Test yourself',
-    prompt:
-      'Generate a 10-question multiple-choice quiz with answer explanations testing key Ayurvedic terms (Prakriti, Vikriti, Agni, Ritucharya) and what a smart band can vs cannot measure.',
-  },
-  {
-    id: 'mindmap',
-    title: 'Concept Map Summary',
-    label: 'Visual',
-    prompt:
-      'Build a structured study guide linking Vata, Pitta, and Kapha to daily rhythms, the 6 tastes (Shad Rasa), seasonal shifts, and Arovia’s sensor readings.',
-  },
-];
-
-export function downloadTextFile(filename: string, content: string, mime = 'text/markdown;charset=utf-8'): void {
-  if (typeof window === 'undefined') return;
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  return curated;
 }
 
 function deterministicShuffle<T>(arr: T[], seed: number): T[] {
   const out = [...arr];
-  let s = Math.abs(seed) || 1;
+  let s = Math.abs(Math.floor(seed)) || 1;
   for (let i = out.length - 1; i > 0; i--) {
     s = (s * 1664525 + 1013904223) % 4294967296;
     const j = s % (i + 1);
@@ -423,9 +568,33 @@ function deterministicShuffle<T>(arr: T[], seed: number): T[] {
   return out;
 }
 
-export function buildQuizBlitzRound(count = 5, seed = Date.now()): QuizBlitzItem[] {
+export function buildMatchBoard(
+  deckFilter: DeckFilterId = 'all',
+  pairCount = 4,
+  seed = Date.now()
+): MatchTile[] {
+  const all = buildBuiltInFlashcards();
+  const scoped =
+    deckFilter === 'all' || deckFilter === 'due'
+      ? all
+      : all.filter((c) => c.deck === deckFilter);
+  const chosen = deterministicShuffle(scoped.length >= pairCount ? scoped : all, seed).slice(0, pairCount);
+  const tiles: MatchTile[] = [];
+  for (const c of chosen) {
+    tiles.push({ uid: `t-${c.id}`, pairId: c.id, kind: 'term', label: c.matchTerm });
+    tiles.push({ uid: `d-${c.id}`, pairId: c.id, kind: 'def', label: c.matchDef });
+  }
+  return deterministicShuffle(tiles, seed + 97);
+}
+
+export function buildQuizBlitzRound(
+  count = 5,
+  seed = Date.now(),
+  deckFilter: DeckFilterId = 'all'
+): QuizBlitzItem[] {
   const pool: QuizBlitzItem[] = LESSONS.map((l) => ({
     id: `qb-ls-${l.id}`,
+    deck: deckForLesson(l.id),
     prompt: l.quiz.question,
     options: l.quiz.options,
     correctIndex: l.quiz.correctIndex,
@@ -434,7 +603,6 @@ export function buildQuizBlitzRound(count = 5, seed = Date.now()): QuizBlitzItem
     lessonId: l.id,
   }));
 
-  // Add a few glossary definition matching questions for extra variety
   const glossaryChoices = GLOSSARY_TERMS.slice(0, 12);
   glossaryChoices.forEach((g, idx) => {
     const distractors = deterministicShuffle(
@@ -444,14 +612,20 @@ export function buildQuizBlitzRound(count = 5, seed = Date.now()): QuizBlitzItem
     const optionsRaw = deterministicShuffle([g, ...distractors], seed + idx * 31);
     pool.push({
       id: `qb-gl-${g.id}`,
-      prompt: `Which term best matches: “${g.shortDef}”?`,
+      deck: g.category === 'Band & Signals' ? 'sensors' : 'doshas',
+      prompt: `Which term means “${g.shortDef.replace(/\.$/, '')}”?`,
       options: optionsRaw.map((o) => o.term),
       correctIndex: optionsRaw.findIndex((o) => o.id === g.id),
-      explanation: `${g.term} (${g.pronunciation}): ${g.fullDef}`,
+      explanation: `${g.term} (${g.pronunciation}): ${g.shortDef}`,
       tag: g.category,
       lessonId: g.relatedLessonId,
     });
   });
 
-  return deterministicShuffle(pool, seed).slice(0, count);
+  const scoped =
+    deckFilter === 'all' || deckFilter === 'due'
+      ? pool
+      : pool.filter((q) => q.deck === deckFilter);
+  const chosenPool = scoped.length >= 3 ? scoped : pool;
+  return deterministicShuffle(chosenPool, seed).slice(0, Math.min(count, chosenPool.length));
 }

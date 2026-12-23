@@ -29,10 +29,10 @@ import { BLUEPRINT_CHECKLIST, computeDoshaFactors } from '../data/blueprint';
 import { buildDynamicSeasonalNote, describeWmoCode, type LiveWeatherSnapshot } from '../lib/seasonalWeather';
 import {
   buildBuiltInFlashcards,
-  buildNotebookLmSourcePack,
+  buildMatchBoard,
   buildQuizBlitzRound,
   bumpStudyStreakAndXp,
-  parseNotebookLmCsv,
+  TOPIC_DECKS,
 } from '../lib/studyStudio';
 import { CAD_FIT_CHECKS, CAD_META, CAD_SUBASSEMBLIES } from '../data/cadSpec';
 import {
@@ -538,47 +538,33 @@ describe('Phase 2 simulations, CAD twin, units, & BLE contract', () => {
     expect(nightWrap.nextWindow.id).toBe('vata-am');
   });
 
-  it('builds flashcards, parses NotebookLM CSV/TSV exports, builds source packs & Quiz Blitz rounds', () => {
+  it('covers all 8 interactive topic decks, crisp flashcards, Match Game pairs & Quiz Blitz rounds', () => {
+    expect(TOPIC_DECKS).toHaveLength(8);
     const cards = buildBuiltInFlashcards();
     expect(cards.length).toBeGreaterThanOrEqual(45);
-    expect(cards.some((c) => c.deck === 'ayurveda')).toBe(true);
-    expect(cards.some((c) => c.deck === 'sensors')).toBe(true);
-    expect(cards.some((c) => c.deck === 'seasons')).toBe(true);
-    expect(cards.some((c) => c.deck === 'glossary')).toBe(true);
+    for (const d of TOPIC_DECKS) {
+      expect(cards.some((c) => c.deck === d.id)).toBe(true);
+    }
 
-    // RFC-4180 CSV with header, quoted commas, escaped quotes, duplicate row & blank line
-    const csv = [
-      'Front,Back',
-      '"What is ΔT?","TMP119 wrist minus SHT45 ""vented"" room air, not fever"',
-      '"What is ΔT?","TMP119 wrist minus SHT45 ""vented"" room air, not fever"',
-      '"Prakriti","Baseline constitution"',
-      '',
-      'IncompleteRowOnly',
-    ].join('\n');
-    const parsed = parseNotebookLmCsv(csv);
-    expect(parsed.cards).toHaveLength(2);
-    expect(parsed.cards[0].back).toBe('TMP119 wrist minus SHT45 "vented" room air, not fever');
-    expect(parsed.skipped).toBe(2);
+    // Match Game board produces exact term/def pairs
+    const board = buildMatchBoard('doshas', 4, 123);
+    expect(board).toHaveLength(8);
+    const terms = board.filter((t) => t.kind === 'term');
+    const defs = board.filter((t) => t.kind === 'def');
+    expect(terms).toHaveLength(4);
+    expect(defs).toHaveLength(4);
+    expect(terms.map((t) => t.pairId).sort()).toEqual(defs.map((d) => d.pairId).sort());
 
-    // TSV support
-    const tsv = 'Question\tAnswer\nAgni\tDigestive fire and steadiness\n';
-    expect(parseNotebookLmCsv(tsv).cards).toHaveLength(1);
-
-    // Source pack scopes
-    const fullPack = buildNotebookLmSourcePack('all');
-    const sensorPack = buildNotebookLmSourcePack('sensors');
-    expect(fullPack.markdown).toContain('## Lessons');
-    expect(fullPack.markdown).toContain('## Classical Ayurveda Reference');
-    expect(fullPack.itemCount).toBeGreaterThan(sensorPack.itemCount);
-
-    // Quiz Blitz round
+    // Quiz Blitz round (overall and topic-scoped)
     const round = buildQuizBlitzRound(5, 42);
     expect(round).toHaveLength(5);
     expect(round.every((q) => q.correctIndex >= 0 && q.correctIndex < q.options.length)).toBe(true);
+    const sensorQuiz = buildQuizBlitzRound(3, 9, 'sensors');
+    expect(sensorQuiz).toHaveLength(3);
 
     // XP + consecutive-day streak
     const s1 = bumpStudyStreakAndXp(
-      { cardBox: {}, xp: 0, streakDays: 0, lastStudyDate: null, quizzesCompleted: 0, importedDecks: [] },
+      { cardBox: {}, xp: 0, streakDays: 0, lastStudyDate: null, quizzesCompleted: 0, bestMatchSec: null },
       12,
       '2026-12-22'
     );

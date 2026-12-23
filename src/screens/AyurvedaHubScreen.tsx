@@ -8,6 +8,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Sparkles,
   Volume2,
@@ -19,7 +20,9 @@ import {
   AGNI_PROFILES,
   AYURVEDIC_KITCHEN_GUIDE,
   DOSHA_CLOCK_WINDOWS,
-  getActiveClockWindow,
+  formatClockTime12h,
+  formatRemainingDuration,
+  getClockWindowProgress,
   GUNA_PAIRS,
   PRANAYAMA_TECHNIQUES,
   RITU_SEASONS,
@@ -73,9 +76,32 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
   } = useArovia();
   const [tab, setTab] = useState<HubTab>(initialTab);
 
-  // Clock state
-  const [hour, setHour] = useState(() => new Date().getHours());
-  const activeWindow = getActiveClockWindow(hour);
+  // Live 24-hour clock state (auto-updates every 15s unless user scrubs into preview mode)
+  const [nowMinutes, setNowMinutes] = useState(() => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  });
+  const [previewMinutes, setPreviewMinutes] = useState<number | null>(null);
+
+  useEffect(() => {
+    const tick = () => {
+      const d = new Date();
+      setNowMinutes(d.getHours() * 60 + d.getMinutes());
+    };
+    const id = window.setInterval(tick, 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const isClockLive = previewMinutes === null;
+  const shownMinutes = previewMinutes ?? nowMinutes;
+  const liveClockInfo = getClockWindowProgress(nowMinutes);
+  const clockInfo = getClockWindowProgress(shownMinutes);
+  const activeWindow = clockInfo.window;
+  // Solar 24-hour dial: 12 PM (noon) at top (0°), 6 PM right (90°), 12 AM bottom (180°), 6 AM left (270°)
+  const minuteToSolarDeg = (mins: number) => (((mins / 60 - 12 + 24) % 24) / 24) * 360;
+  const handDeg = minuteToSolarDeg(shownMinutes);
+  const liveDotDeg = minuteToSolarDeg(nowMinutes);
+  const sliderPct = (shownMinutes / 1439) * 100;
 
   // Season state (hemisphere + live-location aware)
   const currentRitu = seasonalNote.ritu;
@@ -203,126 +229,359 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
         })}
       </div>
 
-      {/* TAB 1: 24-Hour Dosha Clock */}
+      {/* TAB 1: 24-Hour Solar Dinacharya Clock (auto-synced to live local time) */}
       {tab === 'clock' && (
         <div className="flex flex-col gap-3">
           <div className="card-surface p-4 flex flex-col items-center gap-3">
-            <div className="flex items-center justify-between w-full">
+            <div className="flex items-center justify-between w-full gap-2">
               <span className="label-caps flex items-center gap-1.5" style={{ color: 'var(--brand-sage)' }}>
                 <Clock size={13} />
-                24-Hour Dinacharya Clock
+                Dinacharya Clock
               </span>
-              <span className="text-[12px] font-bold tabular-nums" style={{ color: 'var(--brand-sand)' }}>
-                {String(hour).padStart(2, '0')}:00
-              </span>
+              <div className="flex items-center gap-1.5">
+                {isClockLive ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums"
+                    style={{ background: 'var(--brand-green-bg)', color: 'var(--brand-sage)' }}
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+                    LIVE · {formatClockTime12h(nowMinutes)}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMinutes(null)}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border-0 cursor-pointer transition active:scale-95"
+                    style={{ background: 'var(--brand-deep)', color: '#FAF7F2' }}
+                  >
+                    <RotateCcw size={11} />
+                    Now ({formatClockTime12h(nowMinutes)})
+                  </button>
+                )}
+              </div>
             </div>
 
-            <svg width="210" height="210" viewBox="0 0 210 210" aria-label="24-hour Ayurvedic Dosha Clock">
-              {/* Six 60-degree wedges representing 4-hour blocks (0h at top) */}
+            <svg
+              width="256"
+              height="256"
+              viewBox="0 0 256 256"
+              aria-label={`24-hour Ayurvedic Dosha Clock showing ${formatClockTime12h(shownMinutes)}, ${activeWindow.headline}`}
+              className="overflow-visible select-none"
+            >
+              {/* Subtle outer ring track */}
+              <circle cx="128" cy="128" r="96" fill="none" stroke="var(--track)" strokeWidth="1" opacity="0.7" />
+
+              {/* Six clean non-overlapping 4-hour solar wedges (12 PM noon at top) */}
               {[
-                { start: 0, end: 60, color: 'var(--dosha-pitta)', id: 'pitta-pm', lbl: 'P' },
-                { start: 60, end: 120, color: 'var(--dosha-vata)', id: 'vata-am', lbl: 'V' },
-                { start: 120, end: 180, color: 'var(--dosha-kapha)', id: 'kapha-am', lbl: 'K' },
-                { start: 180, end: 240, color: 'var(--dosha-pitta)', id: 'pitta-am', lbl: 'P' },
-                { start: 240, end: 300, color: 'var(--dosha-vata)', id: 'vata-pm', lbl: 'V' },
-                { start: 300, end: 360, color: 'var(--dosha-kapha)', id: 'kapha-pm', lbl: 'K' },
+                { start: 330, end: 390, color: 'var(--dosha-pitta)', id: 'pitta-am', lbl: 'P', hint: 'Midday' },
+                { start: 30, end: 90, color: 'var(--dosha-vata)', id: 'vata-pm', lbl: 'V', hint: 'PM' },
+                { start: 90, end: 150, color: 'var(--dosha-kapha)', id: 'kapha-pm', lbl: 'K', hint: 'Eve' },
+                { start: 150, end: 210, color: 'var(--dosha-pitta)', id: 'pitta-pm', lbl: 'P', hint: 'Night' },
+                { start: 210, end: 270, color: 'var(--dosha-vata)', id: 'vata-am', lbl: 'V', hint: 'AM' },
+                { start: 270, end: 330, color: 'var(--dosha-kapha)', id: 'kapha-am', lbl: 'K', hint: 'Morn' },
               ].map((seg) => {
-                // Shift 22:00 to start at -30 deg for natural clock placement: simple linear 15 deg/hour
                 const isAct = seg.id === activeWindow.id;
                 const mid = (seg.start + seg.end) / 2;
-                const lp = polarToXY(105, 105, 58, mid);
+                const lp = polarToXY(128, 128, 69, mid);
+                const gap = 1.6;
                 return (
-                  <g key={seg.id}>
+                  <g
+                    key={seg.id}
+                    className="cursor-pointer"
+                    onClick={() => {
+                      const target = DOSHA_CLOCK_WINDOWS.find((w) => w.id === seg.id);
+                      if (target) setPreviewMinutes(target.id === liveClockInfo.window.id ? null : target.startHour * 60);
+                    }}
+                  >
+                    {isAct && (
+                      <path
+                        d={arcSlice(128, 128, 92, seg.start + gap, seg.end - gap)}
+                        fill="none"
+                        stroke={seg.color}
+                        strokeWidth={24}
+                        strokeLinecap="butt"
+                        opacity={0.18}
+                      />
+                    )}
                     <path
-                      d={arcSlice(105, 105, 82, seg.start + 2, seg.end - 2)}
+                      d={arcSlice(128, 128, 92, seg.start + gap, seg.end - gap)}
                       fill="none"
                       stroke={seg.color}
-                      strokeWidth={isAct ? 22 : 13}
-                      opacity={isAct ? 0.98 : 0.34}
-                      strokeLinecap="round"
+                      strokeWidth={isAct ? 15 : 9}
+                      strokeLinecap="butt"
+                      opacity={isAct ? 1 : 0.3}
                     />
                     <text
                       x={lp.x}
                       y={lp.y + 4}
                       textAnchor="middle"
-                      fill="var(--text-primary)"
-                      fontSize="11"
+                      fill={isAct ? seg.color : 'var(--text-muted)'}
+                      fontSize={isAct ? '13' : '11'}
                       fontWeight={isAct ? '800' : '600'}
-                      opacity={isAct ? 1 : 0.55}
+                      opacity={isAct ? 1 : 0.65}
                     >
                       {seg.lbl}
                     </text>
                   </g>
                 );
               })}
-              {/* Hour marker hand */}
-              {(() => {
-                // Map hour 22..2 -> 0..60 deg, 2..6 -> 60..120, etc.
-                const deg = (((hour - 22 + 24) % 24) / 24) * 360;
-                const tip = polarToXY(105, 105, 76, deg);
+
+              {/* 24 subtle hour tick marks */}
+              {Array.from({ length: 24 }, (_, h) => {
+                const deg = h * 15;
+                const isCardinal = h % 6 === 0;
+                const inner = polarToXY(128, 128, isCardinal ? 79 : 81, deg);
+                const outer = polarToXY(128, 128, 84, deg);
                 return (
-                  <>
-                    <line x1="105" y1="105" x2={tip.x} y2={tip.y} stroke="var(--text-primary)" strokeWidth="2.5" strokeLinecap="round" />
-                    <circle cx="105" cy="105" r="5" fill="var(--brand-sand)" />
-                  </>
+                  <line
+                    key={h}
+                    x1={inner.x}
+                    y1={inner.y}
+                    x2={outer.x}
+                    y2={outer.y}
+                    stroke="var(--text-muted)"
+                    strokeWidth={isCardinal ? 1.5 : 0.9}
+                    opacity={isCardinal ? 0.65 : 0.28}
+                  />
+                );
+              })}
+
+              {/* Cardinal solar labels */}
+              {[
+                { label: '12 PM', deg: 0, r: 115 },
+                { label: '6 PM', deg: 90, r: 118 },
+                { label: '12 AM', deg: 180, r: 117 },
+                { label: '6 AM', deg: 270, r: 118 },
+              ].map((c) => {
+                const p = polarToXY(128, 128, c.r, c.deg);
+                return (
+                  <text
+                    key={c.label}
+                    x={p.x}
+                    y={p.y + 3.5}
+                    textAnchor="middle"
+                    fill="var(--text-muted)"
+                    fontSize="10"
+                    fontWeight="700"
+                    letterSpacing="0.04em"
+                  >
+                    {c.label}
+                  </text>
+                );
+              })}
+
+              {/* Faint reference dot showing real-time "now" while previewing */}
+              {!isClockLive && (() => {
+                const np = polarToXY(128, 128, 92, liveDotDeg);
+                return (
+                  <circle
+                    cx={np.x}
+                    cy={np.y}
+                    r="4"
+                    fill="var(--brand-sage)"
+                    stroke="var(--surface-solid)"
+                    strokeWidth="1.5"
+                    opacity="0.9"
+                  />
                 );
               })()}
-              <rect x="75" y="121" width="60" height="19" rx="9.5" fill="var(--surface-solid)" stroke="var(--border)" strokeWidth="1" />
-              <text x="105" y="134.5" textAnchor="middle" fontSize="10.5" fontWeight="700" fill="var(--text-primary)">
+
+              {/* Inner face plate for crisp center typography */}
+              <circle cx="128" cy="128" r="56" fill="var(--surface-solid)" stroke="var(--border)" strokeWidth="1" />
+
+              {/* Active time hand + glowing bead sitting on the outer arc */}
+              {(() => {
+                const innerStart = polarToXY(128, 128, 56, handDeg);
+                const tip = polarToXY(128, 128, 92, handDeg);
+                return (
+                  <g>
+                    <line
+                      x1={innerStart.x}
+                      y1={innerStart.y}
+                      x2={tip.x}
+                      y2={tip.y}
+                      stroke={activeWindow.colorVar}
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                    <circle
+                      cx={tip.x}
+                      cy={tip.y}
+                      r="6"
+                      fill="var(--surface-elevated)"
+                      stroke={activeWindow.colorVar}
+                      strokeWidth="3"
+                    />
+                  </g>
+                );
+              })()}
+
+              {/* Center readout: exact time, active Dosha, remaining time */}
+              <text
+                x="128"
+                y="119"
+                textAnchor="middle"
+                fill="var(--text-primary)"
+                fontSize="17.5"
+                fontWeight="700"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {formatClockTime12h(shownMinutes)}
+              </text>
+              <text
+                x="128"
+                y="136"
+                textAnchor="middle"
+                fill={activeWindow.colorVar}
+                fontSize="10.5"
+                fontWeight="800"
+                letterSpacing="0.1em"
+              >
                 {activeWindow.dosha.toUpperCase()}
+              </text>
+              <text
+                x="128"
+                y="151"
+                textAnchor="middle"
+                fill="var(--text-muted)"
+                fontSize="9.5"
+                fontWeight="600"
+                style={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {formatRemainingDuration(clockInfo.remainingMin)} left
               </text>
             </svg>
 
-            <input
-              type="range"
-              min={0}
-              max={23}
-              value={hour}
-              onChange={(e) => setHour(Number(e.target.value))}
-              aria-label="Explore hour of day"
-              className="w-full accent-[#6FA287]"
-            />
-            <div className="flex justify-between w-full text-[10.5px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
-              <span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span>
+            {/* Custom styled timeline scrubber (replaces raw native browser slider) */}
+            <div className="w-full flex flex-col gap-1.5 pt-0.5">
+              <input
+                type="range"
+                min={0}
+                max={1425}
+                step={15}
+                value={shownMinutes - (shownMinutes % 15)}
+                onChange={(e) => setPreviewMinutes(Number(e.target.value))}
+                aria-label="Explore time of day"
+                className="w-full dosha-slider"
+                style={
+                  {
+                    '--slider-accent': activeWindow.colorVar,
+                    background: `linear-gradient(90deg, ${activeWindow.colorVar} 0%, ${activeWindow.colorVar} ${sliderPct}%, var(--surface-inset-strong) ${sliderPct}%, var(--surface-inset-strong) 100%)`,
+                  } as React.CSSProperties
+                }
+              />
+              <div className="flex justify-between w-full text-[10.5px] font-medium tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                <span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11:45 PM</span>
+              </div>
             </div>
           </div>
 
-          <div className="card-accent p-4 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[15px] font-bold">{activeWindow.headline}</span>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ background: 'var(--surface-inset)', color: 'var(--brand-sand)' }}>
+          {/* Active Window Detail Card with live progress bar & next transition */}
+          <div className="card-accent p-4 flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[15.5px] font-bold leading-snug" style={{ color: 'var(--text-primary)' }}>
+                  {activeWindow.headline}
+                </div>
+                <div className="text-[11.5px] mt-0.5 tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                  {formatRemainingDuration(clockInfo.remainingMin)} left · Next: {clockInfo.nextWindow.headline.split(' · ')[0]} at {clockInfo.nextStartLabel}
+                </div>
+              </div>
+              <span
+                className="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 tabular-nums"
+                style={{ background: 'var(--surface-inset)', color: activeWindow.colorVar }}
+              >
                 {activeWindow.label}
               </span>
             </div>
+
+            <div className="w-full h-[5px] rounded-full overflow-hidden" style={{ background: 'var(--track)' }}>
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{ width: `${clockInfo.progressPct}%`, background: activeWindow.colorVar }}
+              />
+            </div>
+
             <p className="text-[13px] leading-relaxed m-0" style={{ color: 'var(--text-secondary)' }}>
               {activeWindow.description}
             </p>
-            <div className="grid grid-cols-1 gap-1.5 pt-1 text-[12px]">
-              <div>
-                <strong style={{ color: 'var(--brand-sage)' }}>Best for:</strong> {activeWindow.bestFor.join(' · ')}
+
+            <div className="flex flex-col gap-1.5">
+              <div className="text-[10.5px] font-bold uppercase tracking-[0.07em]" style={{ color: 'var(--brand-sage)' }}>
+                Best for
               </div>
-              <div>
-                <strong style={{ color: 'var(--brand-terracotta)' }}>Avoid:</strong> {activeWindow.avoid.join(' · ')}
+              <div className="flex flex-wrap gap-1.5">
+                {activeWindow.bestFor.map((item) => (
+                  <span
+                    key={item}
+                    className="text-[11.5px] font-medium px-2.5 py-1 rounded-full"
+                    style={{ background: 'var(--brand-green-bg)', color: 'var(--text-primary)' }}
+                  >
+                    {item}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <div className="text-[10.5px] font-bold uppercase tracking-[0.07em]" style={{ color: 'var(--brand-terracotta)' }}>
+                Ease off
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {activeWindow.avoid.map((item) => (
+                  <span
+                    key={item}
+                    className="text-[11.5px] font-medium px-2.5 py-1 rounded-full"
+                    style={{ background: 'var(--brand-pitta-bg)', color: 'var(--text-secondary)' }}
+                  >
+                    {item}
+                  </span>
+                ))}
               </div>
             </div>
           </div>
 
+          {/* All 6 Windows List */}
           <div className="flex flex-col gap-1.5">
-            {DOSHA_CLOCK_WINDOWS.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                onClick={() => setHour(w.startHour)}
-                className="card-surface px-3.5 py-2.5 flex items-center justify-between text-left border cursor-pointer"
-                style={{ borderColor: w.id === activeWindow.id ? 'var(--brand-sage)' : 'var(--border)' }}
-              >
-                <div>
-                  <div className="text-[13px] font-semibold">{w.headline.split(' · ')[0]}</div>
-                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>{w.headline.split(' · ')[1]}</div>
-                </div>
-                <span className="text-[11.5px] font-bold tabular-nums" style={{ color: w.colorVar }}>{w.label}</span>
-              </button>
-            ))}
+            {DOSHA_CLOCK_WINDOWS.map((w) => {
+              const isSelected = w.id === activeWindow.id;
+              const isRealNow = w.id === liveClockInfo.window.id;
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => setPreviewMinutes(isRealNow ? null : w.startHour * 60)}
+                  className="card-surface px-3.5 py-2.5 flex items-center justify-between gap-2 text-left border cursor-pointer transition active:scale-[0.99]"
+                  style={{ borderColor: isSelected ? w.colorVar : 'var(--border)' }}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ background: w.colorVar, opacity: isSelected ? 1 : 0.45 }}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[13px] font-semibold truncate">{w.headline.split(' · ')[0]}</span>
+                        {isRealNow && (
+                          <span
+                            className="text-[9.5px] font-bold uppercase px-1.5 py-0.5 rounded-full shrink-0"
+                            style={{ background: 'var(--brand-green-bg)', color: 'var(--brand-sage)' }}
+                          >
+                            Now
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+                        {w.headline.split(' · ')[1]}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-[11.5px] font-bold tabular-nums shrink-0" style={{ color: w.colorVar }}>
+                    {w.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

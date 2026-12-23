@@ -36,7 +36,12 @@ import {
   formatSeverityLabel,
 } from '../lib/domain';
 import { createInitialSleepSnapshot } from '../data/blueprint';
-import { AGNI_PROFILES, getActiveClockWindow } from '../data/ayurveda';
+import {
+  AGNI_PROFILES,
+  formatClockTime12h,
+  formatRemainingDuration,
+  getClockWindowProgress,
+} from '../data/ayurveda';
 import { WeatherIcon } from '../components/ui/WeatherIcon';
 import type { DoshaKey } from '../types/arovia';
 
@@ -97,7 +102,19 @@ export const TodayScreen: React.FC = () => {
   const isCharging = state.device.isCharging;
   const isBaseline = state.scenario === 'baseline_building';
   const isCheckInDue = state.scenario === 'missed_checkin';
-  const activeClock = getActiveClockWindow(new Date().getHours());
+  const [nowMinutes, setNowMinutes] = useState(() => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  });
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const d = new Date();
+      setNowMinutes(d.getHours() * 60 + d.getMinutes());
+    }, 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const clockInfo = getClockWindowProgress(nowMinutes);
+  const activeClock = clockInfo.window;
   const baseSleep = createInitialSleepSnapshot();
   const sleepHours = state.manualSleepOverride?.durationHours ?? baseSleep.durationHours;
   const sleepBed = state.manualSleepOverride?.bedTime ?? baseSleep.bedTime;
@@ -894,9 +911,9 @@ export const TodayScreen: React.FC = () => {
             <div className="text-[12px] font-bold truncate" style={{ color: 'var(--text-primary)' }}>
               {activeClock.headline}
             </div>
-            <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-              {activeClock.label}
-              {state.agniState ? ` · Agni: ${AGNI_PROFILES[state.agniState].title.split(' ')[0]}` : ' · Open Ayurveda Hub'}
+            <div className="text-[11px] truncate tabular-nums" style={{ color: 'var(--text-muted)' }}>
+              {formatClockTime12h(nowMinutes)} · {formatRemainingDuration(clockInfo.remainingMin)} left
+              {state.agniState ? ` · Agni: ${AGNI_PROFILES[state.agniState].title.split(' ')[0]}` : ''}
             </div>
           </div>
         </div>

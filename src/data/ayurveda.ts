@@ -108,6 +108,45 @@ export function getActiveClockWindow(hour: number): DoshaClockWindow {
   return DOSHA_CLOCK_WINDOWS[5];
 }
 
+export function formatClockTime12h(minuteOfDay: number): string {
+  const clamped = ((Math.floor(minuteOfDay) % 1440) + 1440) % 1440;
+  const h24 = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${period}`;
+}
+
+export function formatRemainingDuration(mins: number): string {
+  const m = Math.max(0, Math.round(mins));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h === 0) return `${r}m`;
+  if (r === 0) return `${h}h`;
+  return `${h}h ${r}m`;
+}
+
+export function getClockWindowProgress(minuteOfDay: number): {
+  window: DoshaClockWindow;
+  nextWindow: DoshaClockWindow;
+  elapsedMin: number;
+  remainingMin: number;
+  progressPct: number;
+  nextStartLabel: string;
+} {
+  const clamped = ((Math.floor(minuteOfDay) % 1440) + 1440) % 1440;
+  const hour = Math.floor(clamped / 60);
+  const win = getActiveClockWindow(hour);
+  const idx = DOSHA_CLOCK_WINDOWS.findIndex((w) => w.id === win.id);
+  const nextWindow = DOSHA_CLOCK_WINDOWS[(idx + 1) % DOSHA_CLOCK_WINDOWS.length];
+  const startMin = win.startHour * 60;
+  const elapsedMin = (clamped - startMin + 1440) % 1440;
+  const remainingMin = Math.max(0, 240 - elapsedMin);
+  const progressPct = Math.min(100, Math.max(0, Math.round((elapsedMin / 240) * 100)));
+  const nextStartLabel = formatClockTime12h(nextWindow.startHour * 60).replace(':00 ', ' ');
+  return { window: win, nextWindow, elapsedMin, remainingMin, progressPct, nextStartLabel };
+}
+
 export type AgniStateKey = 'sama' | 'vishama' | 'tikshna' | 'manda';
 
 export interface AgniProfile {

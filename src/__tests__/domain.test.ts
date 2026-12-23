@@ -42,7 +42,10 @@ import { BLE_CONTROL_OPCODES, BLE_SERVICES } from '../data/bleContract';
 import {
   AGNI_PROFILES,
   detectCurrentRitu,
+  formatClockTime12h,
+  formatRemainingDuration,
   getActiveClockWindow,
+  getClockWindowProgress,
   PRANAYAMA_TECHNIQUES,
   SHAD_RASA_MATRIX,
 } from '../data/ayurveda';
@@ -503,5 +506,26 @@ describe('Phase 2 simulations, CAD twin, units, & BLE contract', () => {
     expect(offline.isLive).toBe(false);
     expect(offline.season).toContain('May');
     expect(offline.title).toContain('Pune');
+  });
+
+  it('computes accurate 24-hour Dosha Clock window progress, remaining time, and 12h formatting', () => {
+    expect(formatClockTime12h(0)).toBe('12:00 AM');
+    expect(formatClockTime12h(720)).toBe('12:00 PM');
+    expect(formatClockTime12h(14 * 60 + 46)).toBe('2:46 PM');
+    expect(formatRemainingDuration(194)).toBe('3h 14m');
+    expect(formatRemainingDuration(45)).toBe('45m');
+
+    const aft = getClockWindowProgress(14 * 60 + 46);
+    expect(aft.window.id).toBe('vata-pm');
+    expect(aft.nextWindow.id).toBe('kapha-pm');
+    expect(aft.elapsedMin).toBe(46);
+    expect(aft.remainingMin).toBe(194);
+    expect(aft.nextStartLabel).toBe('6 PM');
+
+    const nightWrap = getClockWindowProgress(1 * 60 + 30);
+    expect(nightWrap.window.id).toBe('pitta-pm');
+    expect(nightWrap.elapsedMin).toBe(210);
+    expect(nightWrap.remainingMin).toBe(30);
+    expect(nightWrap.nextWindow.id).toBe('vata-am');
   });
 });

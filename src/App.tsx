@@ -21,6 +21,9 @@ import { AskFullScreen } from './screens/AskFullScreen';
 import { LearnScreen } from './screens/LearnScreen';
 import { LessonScreen } from './screens/LessonScreen';
 import { GlossaryScreen } from './screens/GlossaryScreen';
+const FlashcardsScreen = lazy(() =>
+  import('./screens/FlashcardsScreen').then((m) => ({ default: m.FlashcardsScreen }))
+);
 import { WeeklyCheckInScreen } from './screens/WeeklyCheckInScreen';
 import { ActivitiesScreen } from './screens/ActivitiesScreen';
 import { VikritiResultScreen } from './screens/VikritiResultScreen';
@@ -153,6 +156,8 @@ const AroviaShell: React.FC = () => {
         return <LessonScreen lessonId={route.lessonId} />;
       case 'glossary':
         return <GlossaryScreen highlightTerm={route.highlightTerm} />;
+      case 'flashcards':
+        return <FlashcardsScreen initialTab={route.initialTab} />;
       case 'weekly_checkin':
         return <WeeklyCheckInScreen />;
       case 'daily_checkin':

@@ -103,3 +103,19 @@ export async function uploadTelemetryBatch(samples: Array<{ t: number; skinTempC
     body: JSON.stringify({ source: 'companion-app', samples }),
   });
 }
+
+export async function generateFlashcardsViaBackend(topic: string): Promise<{
+  ok: boolean;
+  source: string;
+  cards: Array<{ front: string; back: string }>;
+} | null> {
+  return fetchJsonWithTimeout<{ ok: boolean; source: string; cards: Array<{ front: string; back: string }> }>(
+    '/api/study/flashcards',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ topic }),
+    },
+    10_000
+  );
+}

@@ -473,6 +473,30 @@ input:focus-visible {
   cursor: grab;
 }
 
+.flashcard-scene {
+  perspective: 1200px;
+}
+.flashcard-inner {
+  position: relative;
+  width: 100%;
+  min-height: 230px;
+  transform-style: preserve-3d;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+.flashcard-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 22px;
+}
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
 .bottom-nav-scrim {
   background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--bg-bottom) 78%, transparent) 48%, var(--bg-bottom) 92%);
 }

@@ -170,6 +170,7 @@ function routeToTab(route: ScreenRoute): MainTab {
     case 'learn':
     case 'lesson':
     case 'glossary':
+    case 'flashcards':
     case 'ayurveda_hub':
       return 'learn';
     case 'you':

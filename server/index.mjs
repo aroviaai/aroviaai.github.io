@@ -390,6 +390,51 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, reply, llmEnabled: Boolean(process.env.GEMINI_API_KEY) });
     }
 
+    if (req.method === 'POST' && p === '/api/study/flashcards') {
+      const body = await readBody(req);
+      const topic = String(body.topic || 'Ayurveda & smart band basics').trim().slice(0, 120);
+      const geminiKey = process.env.GEMINI_API_KEY;
+      if (geminiKey) {
+        try {
+          const prompt = `Create 8 concise educational flashcards about "${topic}" in the context of AROVIA.AI (an Ayurvedic wellness band measuring wrist skin temp TMP119, ambient air SHT45, PPG HR/HRV, BMI270 motion — never diagnosing disease or fever). Return ONLY valid JSON array of objects: [{"front":"...","back":"..."}].`;
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: 'application/json' },
+            }),
+          });
+          if (r.ok) {
+            const data = await r.json();
+            const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              const cards = parsed
+                .filter((c) => c && typeof c.front === 'string' && typeof c.back === 'string')
+                .slice(0, 12)
+                .map((c) => ({ front: c.front.trim(), back: c.back.trim() }));
+              if (cards.length > 0) {
+                return sendJson(res, 200, { ok: true, source: 'gemini', cards });
+              }
+            }
+          }
+        } catch {
+          // Fall through cleanly to local starter cards
+        }
+      }
+      return sendJson(res, 200, {
+        ok: true,
+        source: 'local-starter',
+        cards: [
+          { front: `Why does ${topic} compare wrist & room air?`, back: 'Separating skin temperature (TMP119) from vented ambient air (SHT45) prevents mistaking room warmth for skin change.' },
+          { front: 'Prakriti vs Vikriti?', back: 'Prakriti is your baseline constitution from birth; Vikriti reflects your current short-term shift.' },
+          { front: 'Which taste pacifies Pitta?', back: 'Sweet, bitter, and astringent tastes traditionally help cool and calm Pitta.' },
+          { front: 'What is Agni?', back: 'Traditional Ayurvedic concept for digestive capacity and metabolic steadiness.' },
+        ],
+      });
+    }
+
     if (req.method === 'GET' && p === '/api/export/dpdp') {
       return sendJson(res, 200, {
         schema: 'arovia-dpdp-server-export-v1',

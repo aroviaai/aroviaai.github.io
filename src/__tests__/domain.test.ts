@@ -27,6 +27,13 @@ import { buildChatMarkdown, buildReportsCsv } from '../lib/export';
 import { buildScenarioBundle, createInitialState } from '../data/scenarios';
 import { BLUEPRINT_CHECKLIST, computeDoshaFactors } from '../data/blueprint';
 import { buildDynamicSeasonalNote, describeWmoCode, type LiveWeatherSnapshot } from '../lib/seasonalWeather';
+import {
+  buildBuiltInFlashcards,
+  buildNotebookLmSourcePack,
+  buildQuizBlitzRound,
+  bumpStudyStreakAndXp,
+  parseNotebookLmCsv,
+} from '../lib/studyStudio';
 import { CAD_FIT_CHECKS, CAD_META, CAD_SUBASSEMBLIES } from '../data/cadSpec';
 import {
   BLE_RELIABILITY_EXPERIMENTS,
@@ -529,5 +536,56 @@ describe('Phase 2 simulations, CAD twin, units, & BLE contract', () => {
     expect(nightWrap.elapsedMin).toBe(210);
     expect(nightWrap.remainingMin).toBe(30);
     expect(nightWrap.nextWindow.id).toBe('vata-am');
+  });
+
+  it('builds flashcards, parses NotebookLM CSV/TSV exports, builds source packs & Quiz Blitz rounds', () => {
+    const cards = buildBuiltInFlashcards();
+    expect(cards.length).toBeGreaterThanOrEqual(45);
+    expect(cards.some((c) => c.deck === 'ayurveda')).toBe(true);
+    expect(cards.some((c) => c.deck === 'sensors')).toBe(true);
+    expect(cards.some((c) => c.deck === 'seasons')).toBe(true);
+    expect(cards.some((c) => c.deck === 'glossary')).toBe(true);
+
+    // RFC-4180 CSV with header, quoted commas, escaped quotes, duplicate row & blank line
+    const csv = [
+      'Front,Back',
+      '"What is ΔT?","TMP119 wrist minus SHT45 ""vented"" room air, not fever"',
+      '"What is ΔT?","TMP119 wrist minus SHT45 ""vented"" room air, not fever"',
+      '"Prakriti","Baseline constitution"',
+      '',
+      'IncompleteRowOnly',
+    ].join('\n');
+    const parsed = parseNotebookLmCsv(csv);
+    expect(parsed.cards).toHaveLength(2);
+    expect(parsed.cards[0].back).toBe('TMP119 wrist minus SHT45 "vented" room air, not fever');
+    expect(parsed.skipped).toBe(2);
+
+    // TSV support
+    const tsv = 'Question\tAnswer\nAgni\tDigestive fire and steadiness\n';
+    expect(parseNotebookLmCsv(tsv).cards).toHaveLength(1);
+
+    // Source pack scopes
+    const fullPack = buildNotebookLmSourcePack('all');
+    const sensorPack = buildNotebookLmSourcePack('sensors');
+    expect(fullPack.markdown).toContain('## Lessons');
+    expect(fullPack.markdown).toContain('## Classical Ayurveda Reference');
+    expect(fullPack.itemCount).toBeGreaterThan(sensorPack.itemCount);
+
+    // Quiz Blitz round
+    const round = buildQuizBlitzRound(5, 42);
+    expect(round).toHaveLength(5);
+    expect(round.every((q) => q.correctIndex >= 0 && q.correctIndex < q.options.length)).toBe(true);
+
+    // XP + consecutive-day streak
+    const s1 = bumpStudyStreakAndXp(
+      { cardBox: {}, xp: 0, streakDays: 0, lastStudyDate: null, quizzesCompleted: 0, importedDecks: [] },
+      12,
+      '2026-12-22'
+    );
+    expect(s1.xp).toBe(12);
+    expect(s1.streakDays).toBe(1);
+    const s2 = bumpStudyStreakAndXp(s1, 15, '2026-12-23');
+    expect(s2.xp).toBe(27);
+    expect(s2.streakDays).toBe(2);
   });
 });

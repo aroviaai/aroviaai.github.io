@@ -32,7 +32,6 @@ import {
   classifyDoshaSeverity,
   computeRoutineCompletion,
   estimateCaloriesFromSteps,
-  formatDeltaT,
   formatDistanceFromSteps,
   formatSeverityLabel,
 } from '../lib/domain';
@@ -887,44 +886,6 @@ export const TodayScreen: React.FC = () => {
           Edit ›
         </span>
       </button>
-
-      {/* Compact My Dashboard Metrics (inspired by reference #35) */}
-      <div className="card-surface px-3.5 py-1.5 rounded-[16px]">
-        <div className="flex items-center justify-between py-2">
-          <span className="label-caps" style={{ color: 'var(--text-primary)', fontSize: 10.5 }}>
-            My Dashboard
-          </span>
-          <button
-            type="button"
-            onClick={() => navigate({ name: 'trends', metric: 'delta_t' })}
-            className="text-[11px] font-semibold bg-transparent border-0 cursor-pointer"
-            style={{ color: 'var(--brand-sage)' }}
-          >
-            Trends →
-          </button>
-        </div>
-        {[
-          { label: 'HRV Trend (PRV)', value: currentDay.hrvTrend !== null ? `${currentDay.hrvTrend} ms` : '—', metric: 'hrv_trend' as const, color: 'var(--brand-sage)' },
-          { label: 'Resting Pulse', value: currentDay.restingHr !== null ? `${currentDay.restingHr} bpm` : '—', metric: 'resting_hr' as const, color: 'var(--text-primary)' },
-          { label: 'Skin vs Air (ΔT)', value: formatDeltaT(currentDay.deltaT, state.unitSystem), metric: 'delta_t' as const, color: 'var(--brand-sand)' },
-        ].map((row, idx) => (
-          <button
-            key={row.label}
-            type="button"
-            onClick={() => navigate({ name: 'metric_detail', metric: row.metric })}
-            className="w-full py-2.5 flex items-center justify-between bg-transparent border-0 cursor-pointer text-left"
-            style={{ borderTop: idx === 0 ? '1px solid var(--border-subtle)' : '1px solid var(--border-subtle)' }}
-          >
-            <span className="text-[12.5px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-              {row.label}
-            </span>
-            <span className="flex items-center gap-1.5 text-[14px] font-bold tabular-nums" style={{ color: row.color }}>
-              {row.value}
-              <ChevronRight size={13} style={{ color: 'var(--text-muted)' }} />
-            </span>
-          </button>
-        ))}
-      </div>
 
       {/* Seasonal Note (S32) — live location & weather */}
       {state.todayConfig.showSeasonalNote && (

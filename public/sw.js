@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arovia-app-v13';
+const CACHE_NAME = 'arovia-app-v14';
 const APP_SHELL = [
   '/',
   '/index.html',

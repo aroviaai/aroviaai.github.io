@@ -97,6 +97,9 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
   const liveClockInfo = getClockWindowProgress(nowMinutes);
   const clockInfo = getClockWindowProgress(shownMinutes);
   const activeWindow = clockInfo.window;
+  const doshaInk = (d: 'vata' | 'pitta' | 'kapha') =>
+    d === 'vata' ? 'var(--brand-sand)' : d === 'kapha' ? 'var(--brand-sage)' : 'var(--dosha-pitta)';
+  const activeInk = doshaInk(activeWindow.dosha);
   // Solar 24-hour dial: 12 PM (noon) at top (0°), 6 PM right (90°), 12 AM bottom (180°), 6 AM left (270°)
   const minuteToSolarDeg = (mins: number) => (((mins / 60 - 12 + 24) % 24) / 24) * 360;
   const handDeg = minuteToSolarDeg(shownMinutes);
@@ -315,7 +318,7 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
                       x={lp.x}
                       y={lp.y + 4}
                       textAnchor="middle"
-                      fill={isAct ? seg.color : 'var(--text-muted)'}
+                      fill={isAct ? activeInk : 'var(--text-muted)'}
                       fontSize={isAct ? '13' : '11'}
                       fontWeight={isAct ? '800' : '600'}
                       opacity={isAct ? 1 : 0.65}
@@ -432,7 +435,7 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
                 x="128"
                 y="136"
                 textAnchor="middle"
-                fill={activeWindow.colorVar}
+                fill={activeInk}
                 fontSize="10.5"
                 fontWeight="800"
                 letterSpacing="0.1em"
@@ -489,7 +492,7 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
               </div>
               <span
                 className="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 tabular-nums"
-                style={{ background: 'var(--surface-inset)', color: activeWindow.colorVar }}
+                style={{ background: 'var(--surface-inset)', color: activeInk }}
               >
                 {activeWindow.label}
               </span>
@@ -498,7 +501,7 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
             <div className="w-full h-[5px] rounded-full overflow-hidden" style={{ background: 'var(--track)' }}>
               <div
                 className="h-full rounded-full transition-all duration-300"
-                style={{ width: `${clockInfo.progressPct}%`, background: activeWindow.colorVar }}
+                style={{ width: `${clockInfo.progressPct}%`, background: activeInk }}
               />
             </div>
 
@@ -576,7 +579,7 @@ export const AyurvedaHubScreen: React.FC<{ initialTab?: HubTab }> = ({ initialTa
                       </div>
                     </div>
                   </div>
-                  <span className="text-[11.5px] font-bold tabular-nums shrink-0" style={{ color: w.colorVar }}>
+                  <span className="text-[11.5px] font-bold tabular-nums shrink-0" style={{ color: doshaInk(w.dosha) }}>
                     {w.label}
                   </span>
                 </button>

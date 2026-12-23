@@ -221,7 +221,7 @@ export const FlashcardsScreen: React.FC<{ initialTab?: StudioTab }> = ({ initial
       name: cleanName,
       source,
       createdAt: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
-      cards: cards.map((c, i) => ({ ...c, id: `${Date.now()}-${i}`, deck: 'notebooklm', tag: cleanName.slice(0, 14) })),
+      cards: cards.map((c, i) => ({ ...c, id: `${Date.now()}-${i}`, deck: 'notebooklm', tag: cleanName.slice(0, 22) })),
     };
     setStore((prev) => ({
       ...bumpStudyStreakAndXp(prev, 20),
@@ -348,7 +348,7 @@ export const FlashcardsScreen: React.FC<{ initialTab?: StudioTab }> = ({ initial
               type="button"
               onClick={() => setTab(id)}
               className="relative py-2 px-1.5 rounded-full text-[12px] font-semibold flex items-center justify-center gap-1 border-0 bg-transparent cursor-pointer"
-              style={{ color: active ? undefined : 'var(--text-muted)' }}
+              style={{ color: active ? '#FAF7F2' : 'var(--text-muted)' }}
             >
               {active && (
                 <motion.span
@@ -750,6 +750,8 @@ export const FlashcardsScreen: React.FC<{ initialTab?: StudioTab }> = ({ initial
                                 : wrongMark
                                 ? 'var(--brand-terracotta)'
                                 : 'var(--border)',
+                              borderWidth: correctMark || wrongMark ? 1.5 : 1,
+                              fontWeight: correctMark || wrongMark ? 600 : 400,
                               color: 'var(--text-primary)',
                             }}
                           >

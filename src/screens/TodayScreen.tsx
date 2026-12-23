@@ -441,92 +441,6 @@ export const TodayScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Two-Column Hairline Status Strip — quiet luxury restraint */}
-      {state.todayConfig.showSignalAndPrakriti && (
-        <div className="card-surface grid grid-cols-2 overflow-hidden">
-          <button
-            type="button"
-            onClick={() => navigate({ name: 'device' })}
-            className="athletic-tile p-3.5 text-left border-0 bg-transparent cursor-pointer flex flex-col justify-between transition"
-            style={{ borderRight: '1px solid var(--border-subtle)' }}
-          >
-            <div className="label-caps flex items-center justify-between" style={{ color: 'var(--text-muted)', fontSize: 9.5 }}>
-              <span>Signal &amp; Fit</span>
-              <ChevronRight size={12} style={{ opacity: 0.6 }} />
-            </div>
-            <div className="flex items-center gap-2 mt-2">
-              <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{
-                  background: fitBad ? 'var(--brand-terracotta)' : isStale ? 'var(--text-muted)' : 'var(--brand-sage)',
-                }}
-              />
-              <div className="min-w-0">
-                <div className="text-[12.5px] font-semibold truncate leading-tight" style={{ color: 'var(--text-primary)' }}>
-                  {fitBad ? 'Loose fit' : isStale ? 'Stale sync' : 'Good fit'}
-                </div>
-                <div className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                  {isStale
-                    ? state.device.lastSyncLabel
-                    : `${state.device.sensors.filter((s) => s.quality === 'good').length}/${state.device.sensors.length} active`}
-                </div>
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate({ name: 'prakriti_result' })}
-            className="athletic-tile p-3.5 text-left border-0 bg-transparent cursor-pointer flex flex-col justify-between transition"
-          >
-            <div className="label-caps flex items-center justify-between" style={{ color: 'var(--text-muted)', fontSize: 9.5 }}>
-              <span>Prakriti</span>
-              <ChevronRight size={12} style={{ opacity: 0.6 }} />
-            </div>
-            <div className="flex items-center gap-2 mt-2">
-              <span className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 rounded shrink-0" style={{ background: 'var(--brand-amber-bg)', color: 'var(--brand-sand)' }}>
-                {prakritiBadgeCode(state.prakriti.typeLabel)}
-              </span>
-              <div className="min-w-0">
-                <div className="text-[12.5px] font-semibold truncate leading-tight" style={{ color: 'var(--text-primary)' }}>
-                  {state.prakriti.typeLabel}
-                </div>
-                <div className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                  {state.prakriti.takenLabel} baseline
-                </div>
-              </div>
-            </div>
-          </button>
-        </div>
-      )}
-
-      {/* Live 24-Hour Dosha Clock Mini-Banner (taps into Ayurveda Hub) */}
-      <button
-        type="button"
-        onClick={() => navigate({ name: 'ayurveda_hub', tab: 'clock' })}
-        className="card-surface px-3.5 py-2.5 rounded-[14px] flex items-center justify-between gap-2.5 border cursor-pointer text-left w-full transition active:scale-[0.99]"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span
-            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-            style={{ background: 'var(--brand-green-bg)', color: activeClock.colorVar }}
-          >
-            <Clock size={14} />
-          </span>
-          <div className="min-w-0">
-            <div className="text-[12px] font-bold truncate" style={{ color: 'var(--text-primary)' }}>
-              {activeClock.headline}
-            </div>
-            <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
-              {activeClock.label}
-              {state.agniState ? ` · Agni: ${AGNI_PROFILES[state.agniState].title.split(' ')[0]}` : ' · Open Ayurveda Hub'}
-            </div>
-          </div>
-        </div>
-        <ChevronRight size={15} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
-      </button>
-
       {/* Daily Basics: Steps, Distance, Calories Burnt & Sleep — flat hairline 2x2 grid */}
       <div className="card-surface overflow-hidden rounded-[14px]">
         <div className="flex items-center justify-between px-4 py-2.5" style={{ borderBottom: '1px solid var(--border)' }}>
@@ -881,6 +795,92 @@ export const TodayScreen: React.FC = () => {
           <ChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
         </button>
       )}
+
+      {/* Two-Column Hairline Status Strip — quiet luxury restraint */}
+      {state.todayConfig.showSignalAndPrakriti && (
+        <div className="card-surface grid grid-cols-2 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => navigate({ name: 'device' })}
+            className="athletic-tile p-3.5 text-left border-0 bg-transparent cursor-pointer flex flex-col justify-between transition"
+            style={{ borderRight: '1px solid var(--border-subtle)' }}
+          >
+            <div className="label-caps flex items-center justify-between" style={{ color: 'var(--text-muted)', fontSize: 9.5 }}>
+              <span>Signal &amp; Fit</span>
+              <ChevronRight size={12} style={{ opacity: 0.6 }} />
+            </div>
+            <div className="flex items-center gap-2 mt-2">
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{
+                  background: fitBad ? 'var(--brand-terracotta)' : isStale ? 'var(--text-muted)' : 'var(--brand-sage)',
+                }}
+              />
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-semibold truncate leading-tight" style={{ color: 'var(--text-primary)' }}>
+                  {fitBad ? 'Loose fit' : isStale ? 'Stale sync' : 'Good fit'}
+                </div>
+                <div className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  {isStale
+                    ? state.device.lastSyncLabel
+                    : `${state.device.sensors.filter((s) => s.quality === 'good').length}/${state.device.sensors.length} active`}
+                </div>
+              </div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate({ name: 'prakriti_result' })}
+            className="athletic-tile p-3.5 text-left border-0 bg-transparent cursor-pointer flex flex-col justify-between transition"
+          >
+            <div className="label-caps flex items-center justify-between" style={{ color: 'var(--text-muted)', fontSize: 9.5 }}>
+              <span>Prakriti</span>
+              <ChevronRight size={12} style={{ opacity: 0.6 }} />
+            </div>
+            <div className="flex items-center gap-2 mt-2">
+              <span className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 rounded shrink-0" style={{ background: 'var(--brand-amber-bg)', color: 'var(--brand-sand)' }}>
+                {prakritiBadgeCode(state.prakriti.typeLabel)}
+              </span>
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-semibold truncate leading-tight" style={{ color: 'var(--text-primary)' }}>
+                  {state.prakriti.typeLabel}
+                </div>
+                <div className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  {state.prakriti.takenLabel} baseline
+                </div>
+              </div>
+            </div>
+          </button>
+        </div>
+      )}
+
+      {/* Live 24-Hour Dosha Clock Mini-Banner (taps into Ayurveda Hub) */}
+      <button
+        type="button"
+        onClick={() => navigate({ name: 'ayurveda_hub', tab: 'clock' })}
+        className="card-surface px-3.5 py-2.5 rounded-[14px] flex items-center justify-between gap-2.5 border cursor-pointer text-left w-full transition active:scale-[0.99]"
+        style={{ borderColor: 'var(--border)' }}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+            style={{ background: 'var(--brand-green-bg)', color: activeClock.colorVar }}
+          >
+            <Clock size={14} />
+          </span>
+          <div className="min-w-0">
+            <div className="text-[12px] font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+              {activeClock.headline}
+            </div>
+            <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+              {activeClock.label}
+              {state.agniState ? ` · Agni: ${AGNI_PROFILES[state.agniState].title.split(' ')[0]}` : ' · Open Ayurveda Hub'}
+            </div>
+          </div>
+        </div>
+        <ChevronRight size={15} style={{ color: 'var(--text-muted)' }} className="shrink-0" />
+      </button>
 
       {/* Quick Action Sheet (+ button) */}
       {quickMenuOpen && (

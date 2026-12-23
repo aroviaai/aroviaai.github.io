@@ -204,7 +204,7 @@ export const SleepScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Weekly Sleep Bars with Wednesday gap left empty! */}
+      {/* Weekly Sleep Bars */}
       <div className="card-surface p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <span className="label-caps">Weekly duration</span>

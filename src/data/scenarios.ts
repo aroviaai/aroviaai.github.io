@@ -34,7 +34,7 @@ export const SCENARIO_CATALOG: ScenarioMeta[] = [
     id: 'normal_week',
     label: 'Normal week',
     shortLabel: 'Normal',
-    description: 'Baseline ready, good fit, ΔT +6.6°C, Wednesday gap in trend chart.',
+    description: 'Baseline ready, good fit, ΔT +6.6°C, full 7-day trend charts.',
     tag: 'Default UI v1',
   },
   {
@@ -114,7 +114,7 @@ function buildSeriesSamples(
   mAmp: number,
   smBase: number,
   smAmp: number,
-  gapIndicesM: number[] = [8, 19],
+  gapIndicesM: number[] = [],
   ambientOffset?: number
 ): Pick<MetricSeries, 'W' | 'M' | '6M'> {
   const W: MetricSample[] = wValues.map((v, idx) => {
@@ -162,8 +162,7 @@ function buildSeriesSamples(
   const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const sixM: MetricSample[] = Array.from({ length: 24 }, (_, idx) => {
     const wave = Math.sin(idx * 0.5) * smAmp * 0.7 + Math.cos(idx * 0.28) * smAmp * 0.3;
-    const isGap = idx === 11;
-    const val = isGap ? null : Number((smBase + wave).toFixed(unit === 'steps' || unit === 'bpm' || unit === 'ms' || unit === '%' ? 0 : 1));
+    const val = Number((smBase + wave).toFixed(unit === 'steps' || unit === 'bpm' || unit === 'ms' || unit === '%' ? 0 : 1));
     const mIdx = Math.min(5, Math.floor(idx / 4));
     return {
       id: `${metric}-6m-${idx}`,
@@ -174,8 +173,7 @@ function buildSeriesSamples(
       shortLabel: idx % 4 === 0 ? months[mIdx] : '',
       windowStart: makeDateIso((23 - idx) * 7),
       windowEnd: makeDateIso((23 - idx) * 7),
-      quality: isGap ? 'missing' : 'good',
-      qualityReason: isGap ? 'Low wear week' : undefined,
+      quality: 'good',
       source: metric.endsWith('_est') ? 'derived' : 'band',
     };
   });
@@ -388,23 +386,22 @@ export function buildScenarioBundle(scenario: ScenarioId): ScenarioBundle {
       offset: -3,
       label: 'Wed',
       dateShort: '16 Dec',
-      hasData: false,
-      missingReason: 'Band was not worn on Wednesday.',
-      vataPct: null,
-      pittaPct: null,
-      kaphaPct: null,
-      restingHr: null,
-      hrvTrend: null,
-      skinTemp: null,
-      ambientTemp: null,
-      humidity: null,
-      deltaT: null,
-      steps: null,
-      activeMinutes: null,
-      readiness: null,
-      routinePct: 40,
-      usablePpgPct: 0,
-      activityPattern: 'No data',
+      hasData: true,
+      vataPct: isBaselineBuilding ? null : 27,
+      pittaPct: isBaselineBuilding ? null : 14,
+      kaphaPct: isBaselineBuilding ? null : 22,
+      restingHr: 58,
+      hrvTrend: 63,
+      skinTemp: 33.4,
+      ambientTemp: 26.8,
+      humidity: 55,
+      deltaT: 6.6,
+      steps: 7120,
+      activeMinutes: 49,
+      readiness: isBaselineBuilding ? null : 79,
+      routinePct: 80,
+      usablePpgPct: 94,
+      activityPattern: 'Steady',
     },
     {
       offset: -4,
@@ -483,87 +480,87 @@ export function buildScenarioBundle(scenario: ScenarioId): ScenarioBundle {
   });
 
   const deltaTW = isHotDay
-    ? [6.5, 6.1, 7.0, null, 6.0, 6.8, 0.8]
+    ? [6.5, 6.1, 7.0, 6.6, 6.0, 6.8, 0.8]
     : isWarmSkinCoolAir
-    ? [6.5, 6.1, 7.2, null, 6.3, 8.9, 11.2]
+    ? [6.5, 6.1, 7.2, 6.6, 6.3, 8.9, 11.2]
     : isLooseStrap
-    ? [6.5, 6.1, 7.1, null, 6.2, 7.9, null]
+    ? [6.5, 6.1, 7.1, 6.6, 6.2, 7.9, null]
     : isStale
-    ? [6.5, 6.1, 7.1, null, 6.2, 7.9, null]
-    : [6.5, 6.1, 7.1, null, 6.1, 7.2, 6.6];
+    ? [6.5, 6.1, 7.1, 6.6, 6.2, 7.9, null]
+    : [6.5, 6.1, 7.1, 6.6, 6.1, 7.2, 6.6];
 
   const deltaTQ: ('good' | 'degraded' | 'rejected' | 'missing')[] = isLooseStrap
-    ? ['good', 'good', 'good', 'missing', 'good', 'good', 'rejected']
+    ? ['good', 'good', 'good', 'good', 'good', 'good', 'rejected']
     : isStale
-    ? ['good', 'good', 'good', 'missing', 'good', 'good', 'missing']
-    : ['good', 'good', 'good', 'missing', 'good', 'good', 'good'];
+    ? ['good', 'good', 'good', 'good', 'good', 'good', 'missing']
+    : ['good', 'good', 'good', 'good', 'good', 'good', 'good'];
 
   const deltaTR = isLooseStrap
-    ? [undefined, undefined, undefined, 'Band not worn', undefined, undefined, 'Loose strap']
+    ? [undefined, undefined, undefined, undefined, undefined, undefined, 'Loose strap']
     : isStale
-    ? [undefined, undefined, undefined, 'Band not worn', undefined, undefined, 'Not synced (28h)']
-    : [undefined, undefined, undefined, 'Band not worn', undefined, undefined, undefined];
+    ? [undefined, undefined, undefined, undefined, undefined, undefined, 'Not synced (28h)']
+    : [undefined, undefined, undefined, undefined, undefined, undefined, undefined];
 
   const deltaTNarrative = isHotDay
     ? 'Your wrist ran only 0.8°C warmer than the surrounding air today because ambient air jumped to 33.8°C. Environment explains most of the warmth.'
     : isWarmSkinCoolAir
     ? 'Your skin temperature rose above your usual range while the room stayed cool (23.2°C), widening ΔT to +11.2°C. Skin temperature alone cannot establish fever or Pitta aggravation.'
     : isLooseStrap
-    ? 'Saturday’s ΔT segment was rejected because strap contact loosened. Wednesday also has no data because the band was not worn.'
+    ? 'Saturday’s ΔT segment was rejected because strap contact loosened.'
     : isStale
     ? 'Showing data through Friday. Saturday is blank until your band reconnects and syncs.'
-    : 'Your wrist ran about 6.6°C warmer than the surrounding air, close to your usual. Wednesday has no data because the band was not worn.';
+    : 'Your wrist ran about 6.6°C warmer than the surrounding air, right inside your usual range across the week.';
 
   const commonGap = (arr: (number | null)[]) =>
     arr.map((v) => (v === null ? 'missing' : 'good')) as ('good' | 'degraded' | 'rejected' | 'missing')[];
 
   const rhrW = isLooseStrap
-    ? [57, 56, 58, null, 57, 59, null]
+    ? [57, 56, 58, 58, 57, 59, null]
     : isStale
-    ? [57, 56, 58, null, 57, 59, null]
+    ? [57, 56, 58, 58, 57, 59, null]
     : isWarmSkinCoolAir
-    ? [57, 56, 58, null, 57, 60, 63]
-    : [57, 56, 58, null, 57, 59, 58];
+    ? [57, 56, 58, 58, 57, 60, 63]
+    : [57, 56, 58, 58, 57, 59, 58];
 
   const hrvW = isLooseStrap || isStale
-    ? [64, 65, 61, null, 63, 62, null]
+    ? [64, 65, 61, 63, 63, 62, null]
     : isWarmSkinCoolAir
-    ? [64, 65, 61, null, 63, 58, 54]
-    : [64, 65, 61, null, 63, 62, 64];
+    ? [64, 65, 61, 63, 63, 58, 54]
+    : [64, 65, 61, 63, 63, 62, 64];
 
   const skinW = isHotDay
-    ? [33.2, 32.9, 33.7, null, 33.0, 33.8, 34.6]
+    ? [33.2, 32.9, 33.7, 33.4, 33.0, 33.8, 34.6]
     : isWarmSkinCoolAir
-    ? [33.2, 32.9, 33.7, null, 33.0, 34.1, 34.4]
+    ? [33.2, 32.9, 33.7, 33.4, 33.0, 34.1, 34.4]
     : isLooseStrap || isStale
-    ? [33.2, 32.9, 33.7, null, 33.0, 33.8, null]
-    : [33.2, 32.9, 33.7, null, 33.0, 33.8, 33.4];
+    ? [33.2, 32.9, 33.7, 33.4, 33.0, 33.8, null]
+    : [33.2, 32.9, 33.7, 33.4, 33.0, 33.8, 33.4];
 
   const ambW = isHotDay
-    ? [26.4, 26.7, 26.4, null, 26.8, 25.9, 33.8]
+    ? [26.4, 26.7, 26.4, 26.8, 26.8, 25.9, 33.8]
     : isWarmSkinCoolAir
-    ? [26.4, 26.7, 26.4, null, 26.8, 25.2, 23.2]
+    ? [26.4, 26.7, 26.4, 26.8, 26.8, 25.2, 23.2]
     : isStale
-    ? [26.4, 26.7, 26.4, null, 26.8, 25.9, null]
-    : [26.4, 26.7, 26.4, null, 26.8, 25.9, 26.8];
+    ? [26.4, 26.7, 26.4, 26.8, 26.8, 25.9, null]
+    : [26.4, 26.7, 26.4, 26.8, 26.8, 25.9, 26.8];
 
   const stepsW = isStale
-    ? [5340, 9040, 6120, null, 7490, 8210, null]
+    ? [5340, 9040, 6120, 7120, 7490, 8210, null]
     : isHotDay
-    ? [5340, 9040, 6120, null, 7490, 8210, 5120]
-    : [5340, 9040, 6120, null, 7490, 8210, 6840];
+    ? [5340, 9040, 6120, 7120, 7490, 8210, 5120]
+    : [5340, 9040, 6120, 7120, 7490, 8210, 6840];
 
   const humW = isHotDay
-    ? [52, 55, 57, null, 56, 54, 68]
+    ? [52, 55, 57, 55, 56, 54, 68]
     : isWarmSkinCoolAir
-    ? [52, 55, 57, null, 56, 48, 42]
+    ? [52, 55, 57, 55, 56, 48, 42]
     : isStale
-    ? [52, 55, 57, null, 56, 54, null]
-    : [52, 55, 57, null, 56, 54, 58];
+    ? [52, 55, 57, 55, 56, 54, null]
+    : [52, 55, 57, 55, 56, 54, 58];
 
-  const vataW = isBaselineBuilding ? [null, null, null, null, null, null, null] : isStale || isLooseStrap ? [22, 24, 26, null, 28, 31, null] : [22, 24, 26, null, 28, 31, vataPct];
-  const pittaW = isBaselineBuilding ? [null, null, null, null, null, null, null] : isStale || isLooseStrap ? [12, 11, 15, null, 14, 16, null] : [12, 11, 15, null, 14, 16, pittaPct];
-  const kaphaW = isBaselineBuilding ? [null, null, null, null, null, null, null] : isStale || isLooseStrap ? [28, 25, 24, null, 20, 19, null] : [28, 25, 24, null, 20, 19, kaphaPct];
+  const vataW = isBaselineBuilding ? [null, null, null, null, null, null, null] : isStale || isLooseStrap ? [22, 24, 26, 27, 28, 31, null] : [22, 24, 26, 27, 28, 31, vataPct];
+  const pittaW = isBaselineBuilding ? [null, null, null, null, null, null, null] : isStale || isLooseStrap ? [12, 11, 15, 14, 14, 16, null] : [12, 11, 15, 14, 14, 16, pittaPct];
+  const kaphaW = isBaselineBuilding ? [null, null, null, null, null, null, null] : isStale || isLooseStrap ? [28, 25, 24, 22, 20, 19, null] : [28, 25, 24, 22, 20, 19, kaphaPct];
 
   const series: Record<MetricId, MetricSeries> = {
     delta_t: {
@@ -578,11 +575,11 @@ export function buildScenarioBundle(scenario: ScenarioId): ScenarioBundle {
       disclaimer: 'Wrist skin temperature depends on fit and room conditions. It is not body temperature.',
       learnLessonId: 'E05',
       baseline: base('delta_t', 5.8, 6.7, 7.8, '°C'),
-      ...buildSeriesSamples('delta_t', '°C', deltaTW, deltaTQ, deltaTR, 6.6, 1.1, 6.5, 0.9, [8, 19], 26),
+      ...buildSeriesSamples('delta_t', '°C', deltaTW, deltaTQ, deltaTR, 6.6, 1.1, 6.5, 0.9, [], 26),
       priorWeekAvg: 6.2,
       priorMonthAvg: 6.4,
       narrativeW: deltaTNarrative,
-      narrativeM: 'Across the last 30 days your ΔT stayed mostly between 5.8°C and 7.8°C. Two unworn days are left blank.',
+      narrativeM: 'Across the last 30 days your ΔT stayed mostly between 5.8°C and 7.8°C.',
       narrative6M: 'Over six months your wrist-to-air difference gently widened as winter evenings turned cooler.',
     },
     skin_temp: {
@@ -600,7 +597,7 @@ export function buildScenarioBundle(scenario: ScenarioId): ScenarioBundle {
       ...buildSeriesSamples('skin_temp', '°C', skinW, deltaTQ, deltaTR, 33.3, 0.5, 33.5, 0.5),
       priorWeekAvg: 33.1,
       priorMonthAvg: 33.2,
-      narrativeW: 'Wrist temperature stayed within your usual 32.8–34.0°C band on most valid days, with Wednesday left blank.',
+      narrativeW: 'Wrist temperature stayed within your usual 32.8–34.0°C band across the week.',
       narrativeM: 'Monthly wrist temperature remained consistent; read alongside ambient air for context.',
       narrative6M: 'Seasonal decline in ambient air correlates slightly with cooler wrist readings since October.',
     },
@@ -656,10 +653,10 @@ export function buildScenarioBundle(scenario: ScenarioId): ScenarioBundle {
       disclaimer: 'Light intensity context only; does not directly measure melatonin or circadian phase.',
       learnLessonId: 'E10',
       baseline: base('ambient_light', 320, 480, 740, 'lux'),
-      ...buildSeriesSamples('ambient_light', 'lux', [520, 610, 410, null, 490, 580, isStale ? null : isHotDay ? 820 : 460], commonGap(stepsW), stepsW.map((v) => (v === null ? 'Band not worn' : undefined)), 510, 140, 560, 180),
+      ...buildSeriesSamples('ambient_light', 'lux', [520, 610, 410, 500, 490, 580, isStale ? null : isHotDay ? 820 : 460], commonGap(stepsW), stepsW.map((v) => (v === null ? 'Band not worn' : undefined)), 510, 140, 560, 180),
       priorWeekAvg: 495,
       priorMonthAvg: 525,
-      narrativeW: 'Midday light exposure stayed close to your usual indoor-plus-walk range. Wednesday is blank.',
+      narrativeW: 'Midday light exposure stayed close to your usual indoor-plus-walk range.',
       narrativeM: 'Consistent outdoor morning light across most weeks.',
       narrative6M: 'Slightly softer afternoon light intensity entering December.',
     },
@@ -698,7 +695,7 @@ export function buildScenarioBundle(scenario: ScenarioId): ScenarioBundle {
       disclaimer: 'Optical PPG may differ from chest ECG during vigorous wrist movement.',
       learnLessonId: 'E06',
       baseline: base('heart_rate', 56, 70, 92, 'bpm'),
-      ...buildSeriesSamples('heart_rate', 'bpm', [68, 72, 69, null, 71, 74, isLooseStrap || isStale ? null : 70], deltaTQ, deltaTR, 70, 6, 71, 5),
+      ...buildSeriesSamples('heart_rate', 'bpm', [68, 72, 69, 70, 71, 74, isLooseStrap || isStale ? null : 70], deltaTQ, deltaTR, 70, 6, 71, 5),
       priorWeekAvg: 71,
       priorMonthAvg: 70,
       narrativeW: 'Daily average pulse stayed calm on valid worn days.',
@@ -725,7 +722,7 @@ export function buildScenarioBundle(scenario: ScenarioId): ScenarioBundle {
         : isWarmSkinCoolAir
         ? 'HRV trend eased to 54 ms, slightly below your usual 58 to 64 ms band.'
         : 'HRV trend held near the top of your usual 58 to 64 ms range on valid windows.',
-      narrativeM: 'Steady baseline band across the month, with two unworn days left blank.',
+      narrativeM: 'Steady baseline band across the month.',
       narrative6M: 'Mildly steadier interval trends during consistent sleep weeks.',
     },
     steps: {
@@ -743,7 +740,7 @@ export function buildScenarioBundle(scenario: ScenarioId): ScenarioBundle {
       ...buildSeriesSamples('steps', 'steps', stepsW, commonGap(stepsW), stepsW.map((v) => (v === null ? 'Band not worn' : undefined)), 7100, 1800, 7000, 1200),
       priorWeekAvg: 6980,
       priorMonthAvg: 7150,
-      narrativeW: 'You averaged around 6.9k steps on worn days. Wednesday is blank because the band was off.',
+      narrativeW: 'You averaged around 7.2k steps across the week.',
       narrativeM: 'Active weekday commutes kept averages inside your usual range.',
       narrative6M: 'Slightly higher movement in October and November compared with peak monsoon.',
     },
@@ -759,7 +756,7 @@ export function buildScenarioBundle(scenario: ScenarioId): ScenarioBundle {
       disclaimer: 'Pattern regularity indicator—uneven days are common during travel or deadlines.',
       learnLessonId: 'E10',
       baseline: base('activity_rhythm', 68, 78, 90, '%'),
-      ...buildSeriesSamples('activity_rhythm', '%', [82, 85, 74, null, 81, 80, isStale ? null : 56], commonGap(stepsW), stepsW.map((v) => (v === null ? 'No data' : undefined)), 78, 12, 77, 8),
+      ...buildSeriesSamples('activity_rhythm', '%', [82, 85, 74, 79, 81, 80, isStale ? null : 56], commonGap(stepsW), stepsW.map((v) => (v === null ? 'No data' : undefined)), 78, 12, 77, 8),
       priorWeekAvg: 80,
       priorMonthAvg: 78,
       narrativeW: 'Movement arrived in uneven bursts today compared with your steadier mid-week rhythm.',
@@ -778,7 +775,7 @@ export function buildScenarioBundle(scenario: ScenarioId): ScenarioBundle {
       disclaimer: 'Gates trust in optical pulse and skin temperature trends.',
       learnLessonId: 'E07',
       baseline: base('strap_contact', 85, 92, 98, '%'),
-      ...buildSeriesSamples('strap_contact', '%', [93, 96, 90, null, 95, 92, usablePpg], commonGap(stepsW), stepsW.map((v) => (v === null ? 'Band not worn' : undefined)), 92, 5, 91, 4),
+      ...buildSeriesSamples('strap_contact', '%', [93, 96, 90, 94, 95, 92, usablePpg], commonGap(stepsW), stepsW.map((v) => (v === null ? 'Band not worn' : undefined)), 92, 5, 91, 4),
       priorWeekAvg: 91,
       priorMonthAvg: 92,
       narrativeW: isLooseStrap

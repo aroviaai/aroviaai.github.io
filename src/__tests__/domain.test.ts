@@ -118,15 +118,17 @@ describe('classifyDoshaSeverity', () => {
 });
 
 describe('scenarios & data integrity', () => {
-  it('keeps Wednesday gap null (no interpolation) in normal week ΔT series and averages 6.6°C', () => {
+  it('shows continuous 7-day normal week ΔT series averaging 6.6°C while preserving genuine missing_sync nulls', () => {
     const bundle = buildScenarioBundle('normal_week');
-    const wed = bundle.series.delta_t.W[3];
-    expect(wed.value).toBeNull();
-    expect(wed.quality).toBe('missing');
-    expect(wed.qualityReason).toBe('Band not worn');
-    const valid = bundle.series.delta_t.W.filter((s) => s.value !== null).map((s) => s.value as number);
+    expect(bundle.series.delta_t.W.every((s) => s.value !== null && s.quality === 'good')).toBe(true);
+    const valid = bundle.series.delta_t.W.map((s) => s.value as number);
     const avg = Number((valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(1));
     expect(avg).toBe(6.6);
+
+    const stale = buildScenarioBundle('missing_sync');
+    const sat = stale.series.delta_t.W[6];
+    expect(sat.value).toBeNull();
+    expect(sat.quality).toBe('missing');
   });
 
   it('hides dosha estimates and baseline comparisons during baseline building (Day 4/10)', () => {

@@ -195,7 +195,7 @@ export function createInitialSleepSnapshot(): SleepSnapshot {
       { day: 'S', hours: 6.8 },
       { day: 'M', hours: 7.2 },
       { day: 'T', hours: 6.5 },
-      { day: 'W', hours: null }, // band not worn — never interpolated
+      { day: 'W', hours: 7.1 },
       { day: 'T', hours: 7.6 },
       { day: 'F', hours: 7.9 },
       { day: 'S', hours: 7.3 },

@@ -703,45 +703,6 @@ export const TodayScreen: React.FC = () => {
         </button>
       )}
 
-      {/* Dosha Imbalance Summary Strip (Vata / Pitta / Kapha) */}
-      {state.todayConfig.showCoreVitals && (
-        <div className="card-surface p-3.5 flex flex-col gap-2.5">
-          <div className="flex items-center justify-between">
-            <span className="label-caps" style={{ color: 'var(--text-primary)' }}>
-              Dosha Balance
-            </span>
-            <button
-              type="button"
-              onClick={() => navigate({ name: 'customize_today' })}
-              className="text-[12px] font-semibold bg-transparent border-0 cursor-pointer"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              Customize
-            </button>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {coreRings.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                onClick={() => navigate({ name: 'ring_detail', ring: r.key })}
-                className="card-inset p-2.5 flex flex-col gap-1 border-0 cursor-pointer text-left"
-              >
-                <span className="text-[11.5px] font-semibold" style={{ color: 'var(--text-muted)' }}>
-                  {r.label.charAt(0) + r.label.slice(1).toLowerCase()}
-                </span>
-                <span className="text-[19px] font-bold tabular-nums" style={{ color: r.color }}>
-                  {r.value !== null ? `${r.value}%` : '—'}
-                </span>
-                <span className="text-[11px] truncate" style={{ color: 'var(--text-secondary)' }}>
-                  {r.sublabel}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Inline Interactive Reminders Checklist (from intern's UX, grounded in Daily Rhythm) */}
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between px-1">

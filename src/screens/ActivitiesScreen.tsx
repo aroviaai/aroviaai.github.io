@@ -59,7 +59,7 @@ export const ActivitiesScreen: React.FC = () => {
     <div className="flex flex-col gap-3 px-4 pt-3 pb-36 animate-fade-in">
       {/* Page Header */}
       <div className="flex flex-col gap-1">
-        <h1 className="text-[24px] font-bold m-0 tracking-[-0.025em]" style={{ color: 'var(--text-primary)' }}>
+        <h1 className="font-editorial text-[30px] font-normal m-0 tracking-[-0.02em] leading-none" style={{ color: 'var(--text-primary)' }}>
           Activities
         </h1>
         <p className="text-[13px] m-0 tabular-nums" style={{ color: 'var(--text-muted)' }}>

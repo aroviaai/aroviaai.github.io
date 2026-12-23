@@ -16,11 +16,11 @@ export const BottomNav: React.FC = () => {
   const { activeTab, switchTab, openAsk } = useArovia();
 
   return (
-    <div className="bottom-nav-scrim absolute left-0 right-0 bottom-0 z-30 pointer-events-none px-3.5 pb-5 pt-8">
-      <div className="flex items-center gap-2.5 pointer-events-auto">
+    <div className="bottom-nav-scrim absolute left-0 right-0 bottom-0 z-30 pointer-events-none px-4 pb-5 pt-8">
+      <div className="flex items-center gap-2 pointer-events-auto">
         <nav
           aria-label="Primary navigation"
-          className="glass-pill flex-1 h-[62px] rounded-[28px] flex items-center justify-around px-1.5"
+          className="glass-pill flex-1 h-[58px] rounded-[20px] flex items-center justify-around px-1"
         >
           {TABS.map(({ id, label, Icon }) => {
             const active = activeTab === id && label !== 'Suggested';
@@ -30,25 +30,25 @@ export const BottomNav: React.FC = () => {
                 type="button"
                 onClick={() => switchTab(id)}
                 aria-current={active && label !== 'Suggested' ? 'page' : undefined}
-                className="relative flex flex-col items-center justify-center gap-0.5 flex-1 h-[48px] rounded-[20px] cursor-pointer bg-transparent border-0 transition"
+                className="relative flex flex-col items-center justify-center gap-0.5 flex-1 h-[46px] rounded-[15px] cursor-pointer bg-transparent border-0 transition"
                 style={{
                   color: active ? 'var(--text-primary)' : 'var(--text-muted)',
-                  fontSize: 11,
-                  fontWeight: active ? 700 : 500,
+                  fontSize: 10.5,
+                  fontWeight: active ? 600 : 500,
+                  letterSpacing: '0.01em',
                 }}
               >
                 {active && (
                   <motion.span
                     layoutId="activeNavPill"
-                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                    className="absolute inset-0 rounded-[20px]"
+                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                    className="absolute inset-0 rounded-[15px]"
                     style={{
                       background: 'var(--nav-pill-bg)',
-                      border: '1px solid var(--border-accent)',
                     }}
                   />
                 )}
-                <Icon size={20} strokeWidth={active ? 2.2 : 1.7} />
+                <Icon size={18} strokeWidth={active ? 1.9 : 1.5} />
                 <span className="relative z-10 leading-none">{label}</span>
               </button>
             );
@@ -57,18 +57,18 @@ export const BottomNav: React.FC = () => {
 
         <motion.button
           type="button"
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.94 }}
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.95 }}
           onClick={() => openAsk()}
           aria-label="Ask Arovia"
-          className="relative ask-orb-circle ask-fab w-[62px] h-[62px] rounded-full flex items-center justify-center shrink-0 cursor-pointer border-2"
+          className="relative ask-orb-circle w-[56px] h-[56px] rounded-full flex items-center justify-center shrink-0 cursor-pointer border"
           style={{
             background: 'var(--ask-orb-bg)',
-            borderColor: 'var(--surface)',
+            borderColor: 'var(--border)',
             boxShadow: 'var(--ask-glow)',
           }}
         >
-          <AroviaMark size={28} />
+          <AroviaMark size={24} />
         </motion.button>
       </div>
     </div>
@@ -82,18 +82,18 @@ export const FloatingAskButton: React.FC<{ onClick: () => void; label?: string }
   <div className="absolute right-5 bottom-6 z-30 pointer-events-auto">
     <motion.button
       type="button"
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.93 }}
+      whileHover={{ scale: 1.03 }}
+      whileTap={{ scale: 0.95 }}
       onClick={onClick}
       aria-label={label}
-      className="relative ask-orb-circle ask-fab w-[58px] h-[58px] rounded-full flex items-center justify-center cursor-pointer border-2"
+      className="relative ask-orb-circle w-[54px] h-[54px] rounded-full flex items-center justify-center cursor-pointer border"
       style={{
         background: 'var(--ask-orb-bg)',
-        borderColor: 'var(--surface)',
+        borderColor: 'var(--border)',
         boxShadow: 'var(--ask-glow)',
       }}
     >
-      <AroviaMark size={29} />
+      <AroviaMark size={24} />
     </motion.button>
   </div>
 );

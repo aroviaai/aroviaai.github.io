@@ -170,8 +170,8 @@ export const TodayScreen: React.FC = () => {
             className="card-inset flex items-center gap-1 rounded-full h-[30px] px-2.5 cursor-pointer border-0"
             style={{ color: 'var(--text-primary)' }}
           >
-            <Flame size={14} fill="#C87D44" color="#C87D44" />
-            <span className="text-[13px] font-bold tabular-nums leading-none">{state.user.routineStreakDays}</span>
+            <Flame size={13} strokeWidth={1.7} color="var(--brand-sand)" />
+            <span className="text-[12.5px] font-semibold tabular-nums leading-none">{state.user.routineStreakDays}</span>
           </button>
         </div>
 
@@ -356,7 +356,7 @@ export const TodayScreen: React.FC = () => {
                   <DoshaRing
                     id={`today-${key}`}
                     size={98}
-                    strokeWidth={6.5}
+                    strokeWidth={4.5}
                     value={value}
                     color={color}
                     colorEnd={colorEnd}
@@ -364,20 +364,20 @@ export const TodayScreen: React.FC = () => {
                   >
                     {value !== null ? (
                       <div className="flex items-baseline tabular-nums leading-none">
-                        <span className="text-[26px] font-bold tracking-[-0.03em]">{value}</span>
-                        <span className="text-[13px] font-semibold opacity-80 ml-[1px]">%</span>
+                        <span className="text-[26px] font-medium tracking-[-0.025em]">{value}</span>
+                        <span className="text-[12px] font-medium opacity-70 ml-[1px]">%</span>
                       </div>
                     ) : (
-                      <span className="text-[15px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                      <span className="text-[15px] font-medium" style={{ color: 'var(--text-muted)' }}>
                         —
                       </span>
                     )}
                   </DoshaRing>
-                  <div className="flex items-center gap-0.5 label-caps" style={{ color: 'var(--text-primary)', fontSize: 11 }}>
+                  <div className="flex items-center gap-0.5 label-caps" style={{ color: 'var(--text-primary)', fontSize: 10 }}>
                     {label}
-                    <ChevronRight size={11} strokeWidth={2.3} style={{ opacity: 0.6 }} />
+                    <ChevronRight size={10} strokeWidth={2} style={{ opacity: 0.45 }} />
                   </div>
-                  <div className="text-[11px] -mt-1 font-medium" style={{ color: 'var(--text-muted)' }}>{severity}</div>
+                  <div className="text-[10.5px] -mt-1 font-normal" style={{ color: 'var(--text-muted)' }}>{severity}</div>
                 </button>
               );
             })}
@@ -400,27 +400,27 @@ export const TodayScreen: React.FC = () => {
                 <DoshaRing
                   id={`core-${key}`}
                   size={98}
-                  strokeWidth={6.5}
+                  strokeWidth={4.5}
                   value={value}
                   color={color}
                   markerAt={key === 'movement' ? 50 : undefined}
                 >
                   {value !== null ? (
                     <div className="flex items-baseline tabular-nums leading-none">
-                      <span className="text-[26px] font-bold tracking-[-0.03em]">{value}</span>
-                      <span className="text-[13px] font-semibold opacity-80 ml-[1px]">%</span>
+                      <span className="text-[26px] font-medium tracking-[-0.025em]">{value}</span>
+                      <span className="text-[12px] font-medium opacity-70 ml-[1px]">%</span>
                     </div>
                   ) : (
-                    <span className="text-[15px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    <span className="text-[15px] font-medium" style={{ color: 'var(--text-muted)' }}>
                       —
                     </span>
                   )}
                 </DoshaRing>
-                <div className="flex items-center gap-0.5 label-caps" style={{ color: 'var(--text-primary)', fontSize: 11 }}>
+                <div className="flex items-center gap-0.5 label-caps" style={{ color: 'var(--text-primary)', fontSize: 10 }}>
                   {label}
-                  <ChevronRight size={11} strokeWidth={2.3} style={{ opacity: 0.6 }} />
+                  <ChevronRight size={10} strokeWidth={2} style={{ opacity: 0.45 }} />
                 </div>
-                <div className="text-[11px] -mt-1 font-medium truncate max-w-[100px]" style={{ color: 'var(--text-muted)' }}>
+                <div className="text-[10.5px] -mt-1 font-normal truncate max-w-[100px]" style={{ color: 'var(--text-muted)' }}>
                   {sublabel}
                 </div>
               </button>
@@ -440,53 +440,34 @@ export const TodayScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Two Side-by-Side Monitor Tiles matching reference preview */}
+      {/* Two-Column Hairline Status Strip — quiet luxury restraint */}
       {state.todayConfig.showSignalAndPrakriti && (
-        <div className="grid grid-cols-2 gap-2.5 pt-0.5">
+        <div className="card-surface grid grid-cols-2 overflow-hidden">
           <button
             type="button"
             onClick={() => navigate({ name: 'device' })}
-            className="card-surface p-3 rounded-[16px] text-left cursor-pointer flex flex-col justify-between transition active:scale-[0.98]"
+            className="athletic-tile p-3.5 text-left border-0 bg-transparent cursor-pointer flex flex-col justify-between transition"
+            style={{ borderRight: '1px solid var(--border-subtle)' }}
           >
-            <div className="label-caps flex items-center justify-between" style={{ color: 'var(--text-primary)', fontSize: 10.5 }}>
+            <div className="label-caps flex items-center justify-between" style={{ color: 'var(--text-muted)', fontSize: 9.5 }}>
               <span>Signal &amp; Fit</span>
-              <ChevronRight size={13} style={{ color: 'var(--text-muted)' }} />
+              <ChevronRight size={12} style={{ opacity: 0.6 }} />
             </div>
-            <div className="flex items-center gap-2 mt-2.5">
+            <div className="flex items-center gap-2 mt-2">
               <span
-                className="w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0"
+                className="w-1.5 h-1.5 rounded-full shrink-0"
                 style={{
-                  background: fitBad
-                    ? 'var(--brand-pitta-bg)'
-                    : isStale
-                    ? 'var(--surface-inset)'
-                    : 'var(--brand-green-bg)',
-                  color: fitBad
-                    ? 'var(--brand-terracotta)'
-                    : isStale
-                    ? 'var(--text-muted)'
-                    : 'var(--brand-sage)',
+                  background: fitBad ? 'var(--brand-terracotta)' : isStale ? 'var(--text-muted)' : 'var(--brand-sage)',
                 }}
-              >
-                {fitBad ? <TriangleAlert size={15} /> : isStale ? <WifiOff size={14} /> : <Check size={16} strokeWidth={2.6} />}
-              </span>
+              />
               <div className="min-w-0">
-                <div
-                  className="text-[11.5px] font-bold uppercase truncate leading-tight"
-                  style={{
-                    color: fitBad
-                      ? 'var(--brand-terracotta)'
-                      : isStale
-                      ? 'var(--text-muted)'
-                      : 'var(--brand-sage)',
-                  }}
-                >
-                  {fitBad ? 'LOOSE FIT' : isStale ? 'STALE SYNC' : 'GOOD FIT'}
+                <div className="text-[12.5px] font-semibold truncate leading-tight" style={{ color: 'var(--text-primary)' }}>
+                  {fitBad ? 'Loose fit' : isStale ? 'Stale sync' : 'Good fit'}
                 </div>
-                <div className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                <div className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
                   {isStale
                     ? state.device.lastSyncLabel
-                    : `${state.device.sensors.filter((s) => s.quality === 'good').length}/${state.device.sensors.length} Sensors`}
+                    : `${state.device.sensors.filter((s) => s.quality === 'good').length}/${state.device.sensors.length} active`}
                 </div>
               </div>
             </div>
@@ -495,25 +476,22 @@ export const TodayScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate({ name: 'prakriti_result' })}
-            className="card-surface p-3 rounded-[16px] text-left cursor-pointer flex flex-col justify-between transition active:scale-[0.98]"
+            className="athletic-tile p-3.5 text-left border-0 bg-transparent cursor-pointer flex flex-col justify-between transition"
           >
-            <div className="label-caps flex items-center justify-between" style={{ color: 'var(--text-primary)', fontSize: 10.5 }}>
+            <div className="label-caps flex items-center justify-between" style={{ color: 'var(--text-muted)', fontSize: 9.5 }}>
               <span>Prakriti</span>
-              <ChevronRight size={13} style={{ color: 'var(--text-muted)' }} />
+              <ChevronRight size={12} style={{ opacity: 0.6 }} />
             </div>
-            <div className="flex items-center gap-2 mt-2.5">
-              <span
-                className="w-8 h-8 rounded-[9px] flex items-center justify-center shrink-0 font-bold text-[12px] tracking-tight"
-                style={{ background: 'var(--brand-amber-bg)', color: 'var(--brand-sand)' }}
-              >
+            <div className="flex items-center gap-2 mt-2">
+              <span className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 rounded shrink-0" style={{ background: 'var(--brand-amber-bg)', color: 'var(--brand-sand)' }}>
                 {prakritiBadgeCode(state.prakriti.typeLabel)}
               </span>
               <div className="min-w-0">
-                <div className="text-[11.5px] font-bold uppercase truncate leading-tight" style={{ color: 'var(--brand-sand)' }}>
+                <div className="text-[12.5px] font-semibold truncate leading-tight" style={{ color: 'var(--text-primary)' }}>
                   {state.prakriti.typeLabel}
                 </div>
-                <div className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
-                  Quiz, {state.prakriti.takenLabel}
+                <div className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  {state.prakriti.takenLabel} baseline
                 </div>
               </div>
             </div>
@@ -655,44 +633,45 @@ export const TodayScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* My Day header + elevated rounded-square plus button */}
-      <div className="flex items-center justify-between pt-1">
-        <h2 className="text-[22px] font-semibold m-0 tracking-[-0.02em]" style={{ color: 'var(--text-primary)' }}>
+      {/* My Day editorial serif header + minimal plus button */}
+      <div className="flex items-center justify-between pt-1.5">
+        <h2 className="font-editorial text-[26px] font-normal m-0 tracking-[-0.02em]" style={{ color: 'var(--text-primary)' }}>
           My Day
         </h2>
         <button
           type="button"
           onClick={() => setQuickMenuOpen(true)}
           aria-label="Add to my day"
-          className="w-[40px] h-[40px] rounded-[12px] flex items-center justify-center border-0 cursor-pointer transition active:scale-95"
+          className="w-[36px] h-[36px] rounded-full flex items-center justify-center border cursor-pointer transition active:scale-95"
           style={{
             background: 'var(--btn-plus-bg)',
+            borderColor: 'var(--border)',
             color: 'var(--btn-plus-ink)',
-            boxShadow: '0 4px 12px rgba(31, 75, 67, 0.2)',
           }}
         >
-          <Plus size={21} strokeWidth={2.2} />
+          <Plus size={18} strokeWidth={1.9} />
         </button>
       </div>
 
-      {/* Single-line Sunrise Gradient Daily Outlook Ribbon */}
+      {/* Quiet Editorial Daily Outlook Ribbon (replaces loud multi-stop gradient) */}
       {state.todayConfig.showDailyOutlook && (
         <button
           type="button"
           onClick={() => navigate({ name: 'daily_outlook' })}
-          className="w-full rounded-[14px] px-4 py-3 flex items-center justify-between border cursor-pointer text-left transition active:scale-[0.985]"
+          className="w-full rounded-[12px] px-4 py-3.5 flex items-center justify-between border cursor-pointer text-left transition active:scale-[0.99]"
           style={{
-            background: 'linear-gradient(96deg, #8F734B 0%, #416E5E 50%, #1F4B43 100%)',
-            borderColor: 'rgba(255,255,255,0.14)',
-            boxShadow: '0 6px 18px rgba(31, 75, 67, 0.18)',
-            color: '#FAF7F2',
+            background: 'linear-gradient(110deg, var(--brand-outlook-start) 0%, var(--brand-outlook-end) 100%)',
+            borderColor: 'var(--border)',
+            color: '#F4F1EB',
           }}
         >
           <div className="flex items-center gap-2.5">
-            <Sun size={18} strokeWidth={1.9} className="opacity-95 shrink-0" />
-            <span className="text-[14.5px] font-semibold tracking-[-0.01em]">Your Daily Outlook</span>
+            <Sun size={16} strokeWidth={1.6} className="opacity-85 shrink-0" />
+            <span className="font-editorial text-[17px] font-normal tracking-[-0.01em]">
+              Your Daily Outlook
+            </span>
           </div>
-          <ChevronRight size={17} strokeWidth={2.1} className="opacity-90" />
+          <ChevronRight size={16} strokeWidth={1.6} className="opacity-75" />
         </button>
       )}
 

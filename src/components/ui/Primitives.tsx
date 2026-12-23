@@ -147,13 +147,6 @@ export const DoshaRing: React.FC<{
             <stop offset="0%" stopColor={colorEnd ?? color} />
             <stop offset="100%" stopColor={color} />
           </linearGradient>
-          <filter id={`${gradId}-glow`} x="-25%" y="-25%" width="150%" height="150%">
-            <feGaussianBlur stdDeviation="2.2" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
 
         {/* Subtle dial tick marks on hero detail gauge */}
@@ -208,17 +201,16 @@ export const DoshaRing: React.FC<{
               strokeDasharray={circumference}
               initial={{ strokeDashoffset: circumference }}
               animate={{ strokeDashoffset: offset }}
-              transition={{ duration: 0.78, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
               transform="rotate(-90 50 50)"
-              filter={size > 150 ? `url(#${gradId}-glow)` : undefined}
             />
             {clamped > 4 && (
               <circle
                 cx={tipX}
                 cy={tipY}
-                r={strokeWidth * 0.42}
-                fill={colorEnd ?? '#FFFFFF'}
-                opacity={0.92}
+                r={strokeWidth * 0.34}
+                fill={color}
+                opacity={0.95}
               />
             )}
           </>

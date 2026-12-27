@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arovia-app-v24';
+const CACHE_NAME = 'arovia-app-v25';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -35,7 +35,30 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+  if (url.pathname === '/sw.js') return;
 
+  const isHtmlNav =
+    event.request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname.endsWith('.html');
+
+  // Always prefer fresh network HTML so new deploys/pulls never get stuck on old bundles
+  if (isHtmlNav) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-store' })
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match('/index.html'))
+    );
+    return;
+  }
+
+  // Hashed static assets can safely use stale-while-revalidate / cache-first
   event.respondWith(
     caches.match(event.request).then((cached) => {
       const fetchPromise = fetch(event.request)
@@ -46,7 +69,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => cached || caches.match('/index.html'));
+        .catch(() => cached);
       return cached || fetchPromise;
     })
   );
